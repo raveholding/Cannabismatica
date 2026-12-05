@@ -34,7 +34,7 @@
   /* «Más»: todas las pantallas por sección */
   CM.acts['mv-mas'] = function () {
     var out = '', sec = '';
-    Array.prototype.forEach.call(d.querySelectorAll('#nav .nav-h, #nav .nav-gh, #nav a'), function (el) {
+    Array.prototype.forEach.call(d.querySelectorAll('#nav .nav-h, #nav .nav-gh, #nav a[href^="#/"]'), function (el) {
       if (!el.matches('a')) { sec = (el.getAttribute('data-g') || el.textContent || '').trim(); return; }
       if (sec !== null) { out += (out ? '</div>' : '') + '<h3 class="mv-sh">' + CM.esc(sec || 'Principal') + '</h3><div class="mv-g">'; sec = null; }
       var c = el.cloneNode(true); c.className = 'mv-i'; c.removeAttribute('tabindex'); out += c.outerHTML;

@@ -35,7 +35,7 @@ with sync_playwright() as pw:
     n = ev("new Promise(r=>{let c=0;const o=new MutationObserver(()=>c++);o.observe(document.getElementById('mvTab'),{childList:true,subtree:true});setTimeout(()=>{o.disconnect();r(c)},1200)})")
     chk(n == 0, 'la barra no se repinta sola (%d)' % n)
     p.tap('#mvTab [data-act=mv-mas]'); p.wait_for_timeout(400)
-    chk(ev("document.querySelectorAll('.mv-mas .mv-i').length") == ev("document.querySelectorAll('#nav a').length"), '«Más» muestra todas las pantallas del menú')
+    chk(ev("document.querySelectorAll('.mv-mas .mv-i').length") == ev("document.querySelectorAll('#nav a[href^=\"#/\"]').length") and ev("document.querySelectorAll('.mv-mas .dev-firma, .mv-mas a.mv-i:not([href^=\"#/\"])').length") == 0, '«Más» muestra todas las pantallas del menú, sin los datos del desarrollador')
     chk(ev("[...document.querySelectorAll('.mv-mas .mv-sh')].map(h=>h.textContent).includes('Producción y stock')"), '«Más» ordenado por secciones')
     p.tap('.mv-mas a[href="#/cultivo"]'); p.wait_for_timeout(500)
     chk(p.url.endswith('#/cultivo') and not ev("CM.modal.isOpen()") and 'Más' in ev("document.querySelector('#mvTab [aria-current]').textContent"), 'tocar una pantalla la abre y marca «Más»')

@@ -100,7 +100,7 @@
       '<div class="row pub-cta"><button type="button" class="btn pri" ' + a + '="pub-reprocann">' + esc(po.cta1) + '</button><a class="btn" href="' + esc(wa) + '" target="_blank" rel="noopener noreferrer">' + esc(po.cta2) + '</a></div>' +
       '<ul class="pub-chips"><li>' + CM.icon('shield') + esc(x.chips) + '</li><li>' + CM.icon('pin') + esc(cfg.direccion) + (cfg.localidad ? ', ' + esc(cfg.localidad) : '') + '</li>' + (ab === null ? '' : '<li><span class="pill ' + (ab ? 'p-ok' : 'p-mu') + '">' + (ab ? t.abierto : t.cerrado) + '</span></li>') + '</ul></div></section>' +
       (CM.db.cfg.ejemplo ? '<div class="pub-demo">' + t.demo + '</div>' : '');
-    if (rot.length) h += '<div class="pub-rot"><p id="pubRot" ' + (cfg.rotar && live ? 'aria-live="polite"' : '') + ' data-n="' + rot.length + '" data-i="0" data-s="' + cfg.intervalo + '">' + esc(ph(cfg, rot[0])) + '</p>' + (cfg.rotar && live && rot.length > 1 ? '<button type="button" class="btn sm" data-act="pub-rot-pausa" id="pubPausa" aria-pressed="false">' + (L === 'en' ? 'Pause' : 'Pausar') + '</button>' : '') + '</div>';
+    if (rot.length) h += '<div class="pub-rot"><p id="pubRot" ' + (cfg.rotar && live ? 'aria-live="polite"' : '') + ' data-n="' + rot.length + '" data-i="0" data-s="' + cfg.intervalo + '">' + esc(ph(cfg, rot[0])) + '</p>' + '</div>'; /* sin botón «Pausar»: la frase se detiene sola al pasar el mouse, al tocarla o al enfocarla */
     var ids = Object.keys(CM.pub.cart).filter(function (k) { return CM.pub.cart[k] > 0; });
     cfg.orden.forEach(function (b) {
       if (b === 'hc') { if (cfg.bloques.hc) h += CM.hcHtml(cfg, live, L); }
@@ -269,7 +269,7 @@
       if (p && cfg.rotar && rot.length > 1 && !rm) {
         var i = 0;
         rotT = setInterval(function () { if (CM.pub.pausa || document.hidden) return; i = (i + 1) % rot.length; p.textContent = ph(cfg, rot[i]); }, Math.max(2, cfg.intervalo) * 1000);
-        p.addEventListener('mouseenter', function () { CM.pub.pausa = true; }); p.addEventListener('mouseleave', function () { var b = $('#pubPausa'); CM.pub.pausa = b ? b.getAttribute('aria-pressed') === 'true' : false; });
+        p.addEventListener('mouseenter', function () { CM.pub.pausa = true; }); p.addEventListener('mouseleave', function () { CM.pub.pausa = false; }); p.addEventListener('focusout', function () { CM.pub.pausa = false; }); p.addEventListener('touchstart', function () { CM.pub.pausa = !CM.pub.pausa; }, { passive: true });
         p.addEventListener('focusin', function () { CM.pub.pausa = true; });
       }
       var up = $('#pubUp');
