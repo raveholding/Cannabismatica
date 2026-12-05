@@ -263,4 +263,62 @@
     V.dispensaciones._promo = true;
   }
   engancharVista(); if (!v0) document.addEventListener('DOMContentLoaded', engancharVista);
+
+  /* ---------- Promociones desde la misma dispensa (2026-12-05) ----------
+     En el formulario «Registrar dispensación» hay un botón «🎁 Promociones y descuentos»: abre la lista para ver, editar,
+     crear, pausar o eliminar promociones y, al cerrarla, vuelve a la dispensa con todo lo que ya estaba cargado
+     (paciente, productos, cantidades, medio, observaciones) y las promociones actualizadas en cada producto. */
+  function fotoDisp(f) {
+    var ks = CM.dsFilas ? CM.dsFilas(f) : [''], vals = [];
+    Array.prototype.forEach.call(f.elements, function (el) {
+      if (!el.name || el.type === 'file' || el.type === 'submit' || el.type === 'button') return;
+      var fila = el.closest('[data-dsr]'), k = fila ? fila.getAttribute('data-dsr') : null, i = fila ? ks.indexOf(k) : -1;
+      var base = k && el.name.slice(-k.length) === k ? el.name.slice(0, -k.length) : el.name;
+      vals.push({ n: base, i: i, v: el.value, c: el.checked, t: el.type });
+    });
+    return { n: ks.length, vals: vals };
+  }
+  function volverDisp(fo) {
+    CM.acts.dispensar({ getAttribute: function () { return fo.dni || ''; } });
+    var f = document.getElementById('fDS'); if (!f) return;
+    for (var j = 1; j < fo.n; j++) CM.acts['ds-agregar']();
+    var ks = CM.dsFilas ? CM.dsFilas(f) : [''];
+    function poner(x) {
+      var nm = x.i >= 0 ? x.n + (ks[x.i] || '') : x.n, list = f.querySelectorAll('[name="' + nm + '"]');
+      Array.prototype.forEach.call(list, function (el) {
+        if (el.type === 'checkbox' || el.type === 'radio') { if (el.type === 'radio' ? el.value === x.v && x.c : true) { if (el.checked === x.c && el.type === 'checkbox') return; el.checked = el.type === 'radio' ? true : x.c; } else return; }
+        else { if (el.value === x.v) return; el.value = x.v; }
+        el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    }
+    fo.vals.filter(function (x) { return x.n === 'dni' || x.n === 'lote'; }).forEach(poner); /* primero paciente y lotes: el resto depende de ellos */
+    fo.vals.filter(function (x) { return x.n !== 'dni' && x.n !== 'lote'; }).forEach(poner);
+    if (CM.apcRecalc) CM.apcRecalc(f);
+    CM.toast('Volviste a la dispensa con todo lo cargado.');
+  }
+  CM.acts['ds-promos'] = function () {
+    var f = document.getElementById('fDS'); if (!f) return;
+    var dn = f.elements.dni; CM._volverDisp = { foto: fotoDisp(f), dni: dn ? dn.value : '' };
+    CM._volverDisp.foto.dni = CM._volverDisp.dni;
+    CM.acts.promos();
+  };
+  /* al cerrar la última ventana de promociones (sin abrir otra), vuelve a la dispensa */
+  var cerrar0 = CM.modal.close;
+  CM.modal.close = function () {
+    var r = cerrar0.apply(this, arguments);
+    if (CM._volverDisp) setTimeout(function () {
+      if (!CM._volverDisp || CM.modal.isOpen()) return;
+      var fo = CM._volverDisp.foto; CM._volverDisp = null; volverDisp(fo);
+    }, 0);
+    return r;
+  };
+  /* el botón, debajo de «Agregar otro producto» */
+  function boton() {
+    var f = document.getElementById('fDS'); if (!f || f.querySelector('[data-act="ds-promos"]') || !CM.can('dispensaciones', 'ver')) return;
+    var ag = f.querySelector('[data-act="ds-agregar"]'), fila = ag && ag.parentNode; if (!fila) return;
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.setAttribute('data-act', 'ds-promos');
+    b.textContent = puede() ? '🎁 Promociones y descuentos (ver, editar o crear)' : '🎁 Ver promociones';
+    fila.insertBefore(b, ag.nextSibling);
+  }
+  new MutationObserver(function () { if (document.getElementById('fDS')) boton(); }).observe(document.getElementById('modalRoot') || document.body, { childList: true, subtree: true });
 })(window);

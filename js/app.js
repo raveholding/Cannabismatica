@@ -59,9 +59,17 @@
   /* ---------- navegación y ruteo ---------- */
   var MOD_DE_VISTA = { dispensa: 'dispensaciones', paciente: 'pacientes', 'cajas-cerradas': 'cerradas', 'cajas-tr': 'caja', kiosco: 'personal', 'menu-publico': 'menu', solicitudes: 'pacientes' };
   function modDe(v) { return MOD_DE_VISTA[v] || v; }
+  /* ¿la organización apagó este módulo? Hasta el 2026-12-05 el formulario de módulos guardaba sin querer «apagados»
+     Dispensaciones y Pacientes (tenían dos casilleros con el mismo nombre): esos dos valores viejos no se toman en cuenta
+     hasta que la administración vuelva a guardar los módulos con el formulario corregido (modsV = 2). */
+  CM.modApagado = function (m) {
+    var c = CM.db && CM.db.cfg, ms = c && c.mods; if (!ms || ms[m] !== false) return false;
+    if (c.modsV !== 2 && (m === 'dispensaciones' || m === 'pacientes')) return false;
+    return true;
+  };
   CM.visible = function (n) {
     if (n[3] === 'inicio') return true;
-    if (CM.db.cfg.mods && CM.db.cfg.mods[n[3]] === false && ['usuarios', 'ajustes', 'auditoria'].indexOf(n[3]) < 0) return false;
+    if (CM.modApagado(n[3]) && ['usuarios', 'ajustes', 'auditoria'].indexOf(n[3]) < 0) return false;
     return !CM.can || CM.can(n[3], 'ver');
   };
   function renderNav(v) {

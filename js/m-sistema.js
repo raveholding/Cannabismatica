@@ -546,9 +546,15 @@
      =================================================================== */
   var PROTEGIDOS = ['inicio', 'ajustes', 'usuarios', 'auditoria'];
   CM.cfgExtra = function () {
-    var db = CM.db, mods = CM.NAV.filter(function (n) { return n[0] !== '-' && PROTEGIDOS.indexOf(n[3]) < 0; });
+    /* un casillero por módulo: varias pantallas del mismo módulo (Dispensa + Historial; Pacientes + Solicitudes) van juntas */
+    var db = CM.db, vistos = {}, mods = [];
+    CM.NAV.forEach(function (n) {
+      if (n[0] === '-' || PROTEGIDOS.indexOf(n[3]) >= 0) return;
+      if (vistos[n[3]]) { vistos[n[3]][1] += ' · ' + n[1]; return; }
+      vistos[n[3]] = [n[0], n[1], n[2], n[3]]; mods.push(vistos[n[3]]);
+    });
     return '<form class="card f" data-form="cfg-mods" style="margin-top:14px"><h2>Módulos activos</h2><p class="hint" style="margin:0">Apagá lo que la organización no usa: desaparece del menú sin borrar datos. Rubro: <b>' + esc(db.cfg.rubroOng) + '</b> · Zona horaria: ' + esc(db.cfg.zona) + '.</p><div class="chks">' + mods.map(function (n) {
-      return '<label class="chk"><input type="checkbox" name="' + esc(n[3]) + '"' + (db.cfg.mods[n[3]] === false ? '' : ' checked') + '><span>' + esc(n[1]) + '</span></label>';
+      return '<label class="chk"><input type="checkbox" name="' + esc(n[3]) + '"' + (CM.modApagado(n[3]) ? '' : ' checked') + '><span>' + esc(n[1]) + '</span></label>';
     }).join('') + '</div><div class="row"><button class="btn pri" type="submit">Guardar módulos</button></div></form>' +
       '<section class="card" style="margin-top:14px"><div class="row sp"><h2>Rubros financieros</h2><button class="btn pri sm" data-act="rb-nuevo">' + CM.icon('plus') + 'Nuevo rubro</button></div><p class="hint" style="margin:0 0 10px">Cada movimiento de caja lleva un rubro obligatorio. Un rubro con historial no se borra: se desactiva.</p><div class="tw"><table><thead><tr><th>Rubro</th><th>Aplica a</th><th>Estado</th><th></th></tr></thead><tbody>' + db.rubros.map(function (r) {
         return '<tr' + (r.activo ? '' : ' class="anulada"') + '><td>' + esc(r.n) + '</td><td>' + ({ ingreso: 'Ingresos', egreso: 'Egresos', ambos: 'Ingresos y egresos' }[r.tipo]) + '</td><td>' + (r.activo ? '<span class="pill p-ok">Activo</span>' : '<span class="pill p-mu">Inactivo</span>') + '</td><td class="acts"><button class="btn sm" data-act="rb-edit" data-id="' + esc(r.id) + '">Editar</button><button class="btn sm" data-act="rb-toggle" data-id="' + esc(r.id) + '">' + (r.activo ? 'Desactivar' : 'Activar') + '</button></td></tr>';
@@ -556,7 +562,8 @@
   };
   CM.forms['cfg-mods'] = function (f) {
     if (!CM.need('ajustes', 'admin')) return;
-    CM.NAV.forEach(function (n) { if (n[0] !== '-' && PROTEGIDOS.indexOf(n[3]) < 0) CM.db.cfg.mods[n[3]] = !!f.elements[n[3]].checked; });
+    CM.NAV.forEach(function (n) { if (n[0] !== '-' && PROTEGIDOS.indexOf(n[3]) < 0) { var c = f.querySelector('input[name="' + n[3] + '"]'); if (c) CM.db.cfg.mods[n[3]] = !!c.checked; } });
+    CM.db.cfg.modsV = 2;
     CM.audit('Configuración', 'Módulos activos actualizados'); CM.save(); render(); CM.toast('Módulos actualizados.');
   };
   function modalRubro(r) {
