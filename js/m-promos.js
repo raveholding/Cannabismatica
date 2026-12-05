@@ -14,8 +14,9 @@
   var TIPOS = { nm: 'Cada N, M sin aporte', pct: 'Porcentaje', precio: 'Aporte especial por unidad', monto: 'Monto fijo' };
   function def() { return { id: 'PR-5MAS1', nombre: '5+1', tipo: 'nm', base: 5, extra: 1, min: 0, prods: [], gens: [], desde: '', hasta: '', dias: [], activo: true, archivada: false, hist: [], creada: { ts: '', user: 'Sistema (la de siempre)' } }; }
   function arr() { if (!Array.isArray(CM.db.promos)) CM.db.promos = []; return CM.db.promos; }
-  CM.promosLista = function () { var a = arr(); return a.length ? a : [def()]; };
-  CM.promo = function (id) { return CM.promosLista().filter(function (p) { return p.id === id; })[0] || null; };
+  /* las eliminadas quedan guardadas (para el historial y para recuperarlas) pero no se aplican ni se listan */
+  CM.promosLista = function () { var a = arr(); return a.length ? a.filter(function (p) { return !p.eliminada; }) : [def()]; };
+  CM.promo = function (id) { return arr().filter(function (p) { return p.id === id; })[0] || CM.promosLista().filter(function (p) { return p.id === id; })[0] || null; };
   function hoyLocal() { return CM.hoy ? CM.hoy() : new Date().toISOString().slice(0, 10); }
   function diaSem(iso) { var p = String(iso).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]).getDay(); }
 
@@ -88,18 +89,59 @@
     var adm = puede(), ls = CM.promosLista(), verArch = !!CM._promosArch;
     var vis = ls.filter(function (p) { return verArch || !p.archivada; }), nArch = ls.filter(function (p) { return p.archivada; }).length;
     var h = '<p class="hint" style="margin:0 0 10px">Se aplican solas al dispensar (la que más descuenta; nunca se suman dos en el mismo producto). En cada renglón el operador puede elegir otra o «Sin promoción». ' +
-      (adm ? 'Las promociones no se borran: se pausan o se archivan.' : 'Sólo la administración puede crearlas o cambiarlas.') + '</p>' +
+      (adm ? 'Se pueden editar, pausar, archivar o eliminar; «Deshacer» vuelve atrás el último cambio de cada una y las eliminadas se recuperan abajo. Las donaciones viejas conservan el nombre con que se aplicaron.' : 'Sólo la administración puede crearlas o cambiarlas.') + '</p>' +
       (vis.length ? '<div class="tw"><table><thead><tr><th>Promoción</th><th>Cómo funciona</th><th>Estado</th>' + (adm ? '<th></th>' : '') + '</tr></thead><tbody>' + vis.map(function (p) {
         var na = CM.promoNoAplica(p, null, 1e9), est = p.archivada ? '<span class="pill">Archivada</span>' : !p.activo ? '<span class="pill p-warn">Pausada</span>' : /venció|empieza/.test(na) ? '<span class="pill p-warn">' + esc(na) + '</span>' : '<span class="pill p-ok">Activa</span>';
         return '<tr><td><b>' + esc(p.nombre) + '</b></td><td>' + esc(describe(p)) + '</td><td>' + est + '</td>' + (adm ? '<td><div class="row" style="flex-wrap:nowrap">' +
           (p.archivada ? '<button class="btn sm" data-act="promo-estado" data-id="' + esc(p.id) + '" data-e="restaurar">Restaurar</button>' :
             '<button class="btn sm" data-act="promo-ed" data-id="' + esc(p.id) + '" aria-label="Editar ' + esc(p.nombre) + '">' + CM.icon('edit') + 'Editar</button>' +
             '<button class="btn sm" data-act="promo-estado" data-id="' + esc(p.id) + '" data-e="' + (p.activo ? 'pausar' : 'activar') + '">' + (p.activo ? 'Pausar' : 'Activar') + '</button>' +
-            '<button class="btn sm bad" data-act="promo-estado" data-id="' + esc(p.id) + '" data-e="archivar">Archivar</button>') + '</div></td>' : '') + '</tr>';
+            '<button class="btn sm" data-act="promo-estado" data-id="' + esc(p.id) + '" data-e="archivar">Archivar</button>') +
+          ((p.hist || []).length ? '<button class="btn sm" data-act="promo-deshacer" data-id="' + esc(p.id) + '" title="Vuelve atrás: ' + esc(ACC[p.hist[p.hist.length - 1].accion] || 'último cambio') + '">↶ Deshacer</button>' : '') +
+          '<button class="btn sm bad" data-act="promo-eliminar" data-id="' + esc(p.id) + '" aria-label="Eliminar ' + esc(p.nombre) + '">Eliminar</button>' + '</div></td>' : '') + '</tr>';
       }).join('') + '</tbody></table></div>' : '<p class="hint">No hay promociones activas: las dispensas van sin descuento automático.</p>') +
-      (nArch ? '<p><button class="btn sm" data-act="promos-arch">' + (verArch ? 'Ocultar archivadas' : 'Ver archivadas (' + nArch + ')') + '</button></p>' : '');
+      (nArch ? '<p><button class="btn sm" data-act="promos-arch">' + (verArch ? 'Ocultar archivadas' : 'Ver archivadas (' + nArch + ')') + '</button></p>' : '') + (adm ? elimHtml() : '');
     CM.modal.open({ title: 'Promociones de la dispensa', wide: true, body: h,
       footer: '<button class="btn" data-act="modal-close">Cerrar</button>' + (adm ? '<button class="btn pri" data-act="promo-ed" data-id="">' + CM.icon('plus') + 'Nueva promoción</button>' : '') });
+  };
+  var ACC = { editar: 'la última edición', pausar: 'la pausa', activar: 'la activación', archivar: 'el archivo', restaurar: 'la restauración', eliminar: 'la eliminación', recuperar: 'la recuperación' };
+  function elimHtml() {
+    var el = arr().filter(function (p) { return p.eliminada; }); if (!el.length) return '';
+    return '<details class="card flat" style="margin-top:10px"><summary><b>Eliminadas (' + el.length + ')</b> · se pueden recuperar</summary><div class="tw" style="margin-top:8px"><table><tbody>' + el.map(function (p) {
+      return '<tr><td><b>' + esc(p.nombre) + '</b><br><small class="hint">Eliminada el ' + esc(CM.fmtFecha ? CM.fmtFecha(String(p.eliminada.ts).slice(0, 10)) : p.eliminada.ts) + ' por ' + esc(p.eliminada.user || '') + '</small></td><td>' + esc(describe(p)) + '</td><td><button class="btn sm" data-act="promo-recuperar" data-id="' + esc(p.id) + '">Recuperar</button></td></tr>';
+    }).join('') + '</tbody></table></div></details>';
+  }
+  function cambiar(p, accion, fn, msg) {
+    var antes = snap(p); fn(); (p.hist = p.hist || []).push({ ts: new Date().toISOString(), user: CM.db.cfg.operador, accion: accion, antes: antes });
+    CM.audit(msg, p.id + ' · ' + p.nombre); CM.save(); CM.modal.close(true); CM.acts.promos();
+  }
+  CM.acts['promo-eliminar'] = function (t) {
+    if (!puede()) return CM.toast('Sólo la administración cambia las promociones.', true);
+    var p = arr().filter(function (x) { return x.id === t.getAttribute('data-id'); })[0];
+    if (!p) { materializar(); p = arr().filter(function (x) { return x.id === t.getAttribute('data-id'); })[0]; } if (!p) return;
+    CM.modal.open({ title: 'Eliminar promoción', body: '<p>¿Eliminar <b>' + esc(p.nombre) + '</b>? Deja de aplicarse en la dispensa. Las donaciones ya registradas no cambian y la podés recuperar desde «Eliminadas».</p>',
+      footer: '<button class="btn" data-act="promos">Cancelar</button><button class="btn bad" data-act="promo-elim-ok" data-id="' + esc(p.id) + '">Eliminar</button>' });
+  };
+  CM.acts['promo-elim-ok'] = function (t) {
+    if (!puede()) return; var p = arr().filter(function (x) { return x.id === t.getAttribute('data-id'); })[0]; if (!p) return;
+    cambiar(p, 'eliminar', function () { p.eliminada = { ts: new Date().toISOString(), user: CM.db.cfg.operador }; p.activo = false; }, 'Promoción eliminada');
+    CM.toast('Promoción «' + p.nombre + '» eliminada. Si fue un error, «Deshacer» o «Recuperar» la vuelve atrás.');
+  };
+  CM.acts['promo-recuperar'] = function (t) {
+    if (!puede()) return; var p = arr().filter(function (x) { return x.id === t.getAttribute('data-id'); })[0]; if (!p) return;
+    var otra = arr().filter(function (x) { return x !== p && !x.eliminada && !x.archivada && CM.norm(x.nombre) === CM.norm(p.nombre); })[0];
+    if (otra) return CM.toast('Ya hay otra promoción «' + p.nombre + '». Cambiale el nombre a una de las dos antes de recuperarla.', true);
+    cambiar(p, 'recuperar', function () { delete p.eliminada; p.activo = false; }, 'Promoción recuperada');
+    CM.toast('Promoción «' + p.nombre + '» recuperada en pausa: activala cuando quieras.');
+  };
+  CM.acts['promo-deshacer'] = function (t) {
+    if (!puede()) return CM.toast('Sólo la administración cambia las promociones.', true);
+    var p = arr().filter(function (x) { return x.id === t.getAttribute('data-id'); })[0]; if (!p || !(p.hist || []).length) return;
+    var h = p.hist.pop(), a = h.antes || {};
+    Object.keys(p).forEach(function (k) { if (k !== 'hist' && k !== 'id') delete p[k]; });
+    Object.keys(a).forEach(function (k) { if (k !== 'hist' && k !== 'id') p[k] = a[k]; });
+    CM.audit('Promoción: se deshizo ' + (ACC[h.accion] || 'un cambio'), p.id + ' · ' + p.nombre + ' · ' + describe(p));
+    CM.save(); CM.modal.close(true); CM.acts.promos(); CM.toast('Se deshizo ' + (ACC[h.accion] || 'el último cambio') + ' de «' + p.nombre + '».');
   };
   CM.acts['promos-arch'] = function () { CM._promosArch = !CM._promosArch; CM.modal.close(true); CM.acts.promos(); };
 
@@ -189,7 +231,7 @@
     if (!puede()) return fail(f, '', 'Sólo la administración crea o cambia promociones.');
     var r = leerForm(f); if (r.err) return fail(f, r.campo, r.err);
     var a = materializar(), id = f.elements.pid.value, p = id ? a.filter(function (x) { return x.id === id; })[0] : null, np = r.p;
-    var otra = a.filter(function (x) { return !x.archivada && x !== p && CM.norm(x.nombre) === CM.norm(np.nombre); })[0];
+    var otra = a.filter(function (x) { return !x.archivada && !x.eliminada && x !== p && CM.norm(x.nombre) === CM.norm(np.nombre); })[0];
     if (otra) return fail(f, 'nombre', 'Ya hay una promoción con ese nombre.');
     var mot = f.elements.motivo ? f.elements.motivo.value.trim() : '';
     if (p) {

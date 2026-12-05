@@ -29,22 +29,22 @@ with sync_playwright() as pw:
 
     # ---------- menú lateral ----------
     gs = ev("[...document.querySelectorAll('#nav .nav-g')].map(g=>g.dataset.g)")
-    chk(gs == ['Gestión', 'Comunidad', 'Sistema'], 'menú por secciones: %s' % gs)
+    chk(gs == ['Pacientes', 'Donaciones y caja', 'Producción y stock', 'Equipo', 'Comunidad', 'Reportes', 'Sistema'], 'menú por secciones: %s' % gs)
     p.click('#nav .nav-gh[data-g="Sistema"]'); p.wait_for_timeout(100)
     chk(ev("document.querySelector('#nav .nav-g[data-g=Sistema]').classList.contains('cerr')") and not p.locator('#nav a[href="#/nube"]').is_visible(), 'plegar «Sistema» oculta sus entradas')
     ir('#/inicio')
     chk(ev("document.querySelector('#nav .nav-g[data-g=Sistema]').classList.contains('cerr')"), 'se recuerda plegada al cambiar de pantalla')
-    ir('#/auditoria')
+    ir('#/usuarios')
     chk(not ev("document.querySelector('#nav .nav-g[data-g=Sistema]').classList.contains('cerr')"), 'la sección de la pantalla abierta siempre queda desplegada')
     ir('#/inicio'); p.click('#nav .nav-gh[data-g="Sistema"]'); p.wait_for_timeout(100)
     av = ev("CM.uxAvisos()")
     rep = sum(a['n'] for a in av if a['k'] in ('rep', 'repp'))
     if rep: chk(p.locator('#nav a[href="#/reprocann"] .nav-badge').inner_text() == str(rep), 'REPROCANN muestra %d aviso(s) en el menú' % rep)
     if any(a['k'] == 'caja' for a in av): chk(p.locator('#nav a[href="#/caja"] .nav-badge').count() == 1, '«Gestión de caja» muestra su aviso')
-    p.click('#nav .nav-gh[data-g="Gestión"]'); p.wait_for_timeout(100)
-    gn = p.locator('#nav .nav-g[data-g="Gestión"] .nav-gn')
+    p.click('#nav .nav-gh[data-g="Donaciones y caja"]'); p.wait_for_timeout(100)
+    gn = p.locator('#nav .nav-g[data-g="Donaciones y caja"] .nav-gn')
     if any(a['k'] == 'caja' for a in av): chk(gn.is_visible() and int(gn.inner_text()) >= 1, 'sección plegada: el título suma sus avisos')
-    p.click('#nav .nav-gh[data-g="Gestión"]'); p.wait_for_timeout(100)
+    p.click('#nav .nav-gh[data-g="Donaciones y caja"]'); p.wait_for_timeout(100)
 
     # ---------- botón principal y F1 ----------
     chk(p.locator('#sideCta').is_visible(), 'botón «Registrar dispensación» arriba del menú')

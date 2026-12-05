@@ -6,7 +6,7 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
 
   var NAV = CM.NAV = [
-    ['inicio', 'Inicio', 'home', 'inicio'], ['pacientes', 'Pacientes', 'users', 'pacientes'], ['dispensaciones', 'Dispensaciones', 'flask', 'dispensaciones'],
+    ['inicio', 'Inicio', 'home', 'inicio'], ['dispensa', 'Dispensa', 'flask', 'dispensaciones'], ['pacientes', 'Pacientes', 'users', 'pacientes'], ['dispensaciones', 'Historial de dispensas', 'archive', 'dispensaciones'],
     ['aportes', 'Donaciones', 'heart', 'aportes'], ['reprocann', 'REPROCANN', 'shield', 'reprocann'], ['trazabilidad', 'Trazabilidad / Stock', 'chart', 'trazabilidad'],
     ['-', 'Gestión'],
     ['dashboard', 'Dashboard', 'chart', 'dashboard'], ['caja', 'Caja', 'cash', 'caja'], ['cajas-tr', 'Cajas y traspasos', 'swap', 'caja'], ['cierre', 'Arqueo y cierre', 'lock', 'cierre'], ['cajas-cerradas', 'Cajas cerradas', 'archive', 'cerradas'],
@@ -57,7 +57,7 @@
   function yymm() { var h = CM.hoy(); return h.slice(2, 4) + h.slice(5, 7); }
 
   /* ---------- navegación y ruteo ---------- */
-  var MOD_DE_VISTA = { paciente: 'pacientes', 'cajas-cerradas': 'cerradas', 'cajas-tr': 'caja', kiosco: 'personal', 'menu-publico': 'menu', solicitudes: 'pacientes' };
+  var MOD_DE_VISTA = { dispensa: 'dispensaciones', paciente: 'pacientes', 'cajas-cerradas': 'cerradas', 'cajas-tr': 'caja', kiosco: 'personal', 'menu-publico': 'menu', solicitudes: 'pacientes' };
   function modDe(v) { return MOD_DE_VISTA[v] || v; }
   CM.visible = function (n) {
     if (n[3] === 'inicio') return true;
