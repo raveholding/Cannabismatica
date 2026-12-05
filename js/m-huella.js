@@ -19,6 +19,7 @@
   var H = CM.huella = { st: null, ts: 0, buscando: false };
   function cfg() { var c = CM.db.cfg.huella; return c && typeof c === 'object' ? c : {}; }
   function activa() { return !!cfg().on; }
+  H.activa = activa;
   function puerto() { var p = +cfg().puerto; return p >= 1024 && p <= 65535 ? p : 52181; }
   function base() { return 'http://127.0.0.1:' + puerto(); }
   function par() { try { var o = JSON.parse(localStorage.getItem(LS) || 'null'); return o && o.clave ? o : null; } catch (e) { return null; } }

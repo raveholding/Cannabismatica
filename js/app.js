@@ -184,7 +184,7 @@
       if (!p.historiaCompleta) al.push({ t: 'warn', h: '<a href="#/paciente/' + esc(p.dni) + '">' + esc(nombreCorto(p.nombre)) + '</a>: historia clínica pendiente de completar.' });
       if (CM.seguimientoPendiente(p)) al.push({ t: 'info', h: '<a href="#/paciente/' + esc(p.dni) + '">' + esc(nombreCorto(p.nombre)) + '</a>: seguimiento médico mensual pendiente.' });
     });
-    CM.lotesVivos().forEach(function (l) {
+    if (!CM.can || CM.can('trazabilidad', 'ver')) CM.lotesVivos().forEach(function (l) {
       var s = CM.stockLote(l.id);
       if (s <= l.min) al.push({ t: s <= 0 ? 'bad' : 'warn', h: '<a href="#/trazabilidad">Stock bajo</a>: ' + esc(l.nombre) + ' (' + esc(l.id) + ') · quedan ' + esc(cantTxt(s, l.unidad)) + '.' });
     });
@@ -203,17 +203,18 @@
       return '<tr class="click' + (d.anulada ? ' anulada' : '') + '" data-act="goto" data-dni="' + esc(d.dni) + '"><td>' + CM.fmtFecha(d.fecha) + '</td><td>' + esc(nombreCorto(nombreDe(d.dni))) + '</td><td>' + esc(d.nombre) + '</td><td class="n">' + esc(cantTxt(d.cant, d.unidad)) + '</td></tr>';
     }).join('') + '</tbody></table></div>' : tablaVacia('Todavía no hay dispensaciones.');
 
+    var verRes = !CM.can || CM.can('dashboard', 'ver'), verDon = !CM.can || CM.can('aportes', 'ver'); /* el resumen del Inicio respeta los permisos de Dashboard y Donaciones */
     return '<section class="card hero"><h1>Buscar paciente</h1><p style="margin:0;color:var(--mu)">Cada paciente tiene un <b>legajo único</b> que une la ficha, los Drive, el REPROCANN y la trazabilidad. Buscá por nombre, legajo, DNI, CUIT o CUIL.</p>' +
       '<form data-form="buscar" autocomplete="off"><label class="sr" for="hq">Nombre, legajo, DNI, CUIT o CUIL del paciente</label><input id="hq" name="q" class="in" placeholder="Nombre, legajo o documento" aria-describedby="hqh"><button class="btn pri" type="submit">' + CM.icon('search') + 'Buscar</button><button class="btn" type="button" data-act="nuevo-paciente">' + CM.icon('plus') + 'Nuevo paciente</button></form>' +
       '<p id="hqh" class="hint" style="margin:10px 0 0">' + (db.cfg.ejemplo && fcSim() ? 'Datos de ejemplo: probá con 99000001, 99000002 o 99000004, o escribí un nombre. ' : 'Escribí el nombre, el legajo o el documento. ') + 'El documento es opcional: un paciente puede no tenerlo.</p></section>' +
-      '<div class="grid g4" style="margin-top:14px">' +
+      (verRes ? '<div class="grid g4" style="margin-top:14px">' +
       '<div class="card kpi"><div class="l">Pacientes en el sistema</div><div class="v">' + pacs.length + '</div><div class="s">' + pacs.filter(function (p) { return p.historiaCompleta; }).length + ' con historia clínica completa</div></div>' +
       '<div class="card kpi"><div class="l">Dispensaciones del mes</div><div class="v">' + dm.length + '</div><div class="s">' + esc(totTxt) + '</div></div>' +
-      '<div class="card kpi"><div class="l">Donaciones voluntarias del mes</div><div class="v">' + esc(CM.fmtMoney(apMes)) + '</div><div class="s">' + (apMig.length ? esc(CM.fmtMoney(apMes - apMigT)) + ' cargadas en este sistema · ' + esc(CM.fmtMoney(apMigT)) + ' importadas del sistema anterior (' + apMig.length + ')' : 'Registradas, sin anulaciones') + '</div></div>' +
-      '<div class="card kpi"><div class="l">REPROCANN de la ONG</div><div class="v" style="font-size:1.2rem;padding:6px 0">' + repPill(ong) + '</div><div class="s">' + esc(repDetalle(ong)) + '</div></div></div>' +
-      '<div class="grid g2" style="margin-top:14px"><section class="card"><div class="row sp"><h2>Alertas</h2><span class="pill p-mu">' + al.length + '</span></div>' +
+      (verDon ? '<div class="card kpi"><div class="l">Donaciones voluntarias del mes</div><div class="v">' + esc(CM.fmtMoney(apMes)) + '</div><div class="s">' + (apMig.length ? esc(CM.fmtMoney(apMes - apMigT)) + ' cargadas en este sistema · ' + esc(CM.fmtMoney(apMigT)) + ' importadas del sistema anterior (' + apMig.length + ')' : 'Registradas, sin anulaciones') + '</div></div>' : '') +
+      '<div class="card kpi"><div class="l">REPROCANN de la ONG</div><div class="v" style="font-size:1.2rem;padding:6px 0">' + repPill(ong) + '</div><div class="s">' + esc(repDetalle(ong)) + '</div></div></div>' : '') +
+      '<div class="' + (verRes ? 'grid g2' : '') + '" style="margin-top:14px"><section class="card"><div class="row sp"><h2>Alertas</h2><span class="pill p-mu">' + al.length + '</span></div>' +
       (al.length ? '<ul class="tl">' + al.slice(0, 10).map(function (a) { return '<li><span class="pill p-' + (a.t === 'bad' ? 'bad' : a.t === 'warn' ? 'warn' : 'info') + '">' + (a.t === 'bad' ? 'Urgente' : a.t === 'warn' ? 'Atención' : 'Aviso') + '</span> ' + a.h + '</li>'; }).join('') + '</ul>' : '<div class="note ok">Sin alertas pendientes.</div>') + '</section>' +
-      '<section class="card"><h2>Dispensaciones por día (últimos 14)</h2><div class="bars" role="img" aria-label="Dispensaciones por día durante los últimos 14 días; máximo ' + max + ' en un día">' + bars + '</div><div class="axis" aria-hidden="true">' + axis + '</div><h3 style="margin-top:18px">Últimas dispensaciones</h3>' + ultH + '</section></div>';
+      (verRes ? '<section class="card"><h2>Dispensaciones por día (últimos 14)</h2><div class="bars" role="img" aria-label="Dispensaciones por día durante los últimos 14 días; máximo ' + max + ' en un día">' + bars + '</div><div class="axis" aria-hidden="true">' + axis + '</div><h3 style="margin-top:18px">Últimas dispensaciones</h3>' + ultH + '</section>' : '') + '</div>';
   };
 
   /* ---------- pacientes ---------- */

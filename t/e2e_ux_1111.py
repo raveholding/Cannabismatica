@@ -24,7 +24,7 @@ with sync_playwright() as pw:
     p.goto(U); p.wait_for_timeout(700)
     ev = p.evaluate
     ev("(()=>{const u=CM.db.users[0];u.activo=true;u.rol='admin';CM.ses.set(u.id);CM.db.cfg.rol='admin';})()")
-    def ir(h): p.goto(U + '#/inicio'); p.wait_for_timeout(80); p.goto(U + h); p.wait_for_timeout(350)
+    def ir(h): p.goto(U + ('#/pacientes' if h == '#/inicio' else '#/inicio')); p.wait_for_timeout(80); p.goto(U + h); p.wait_for_timeout(350)
     ir('#/inicio')
 
     # ---------- tema ----------
