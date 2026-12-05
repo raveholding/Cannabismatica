@@ -56,6 +56,25 @@ with sync_playwright() as pw:
         h0 = cl.bounding_box()['height']; cl.tap(); p.wait_for_timeout(150)
         chk(cl.bounding_box()['height'] > h0 and cl.get_attribute('aria-expanded') == 'true', 'las ayudas largas se despliegan al tocarlas')
     chk(not errs, 'celular sin errores de JavaScript: %s' % errs[:2]); p.close()
+    # ---- celular como lo usa la ONG: rol limitado, nube con persona y estado ----
+    p, errs = pagina(390); ev = p.evaluate
+    ev("(()=>{const u=CM.db.users[0];u.rol='operador';CM.db.cfg.rol='operador';CM.db.perms.operador.caja='oper';CM.save()})()")
+    p.goto(U + '#/pacientes'); p.wait_for_timeout(100); p.goto(U + '#/caja'); p.wait_for_timeout(500)
+    ev("""(()=>{const c=document.getElementById('userChip');c.hidden=false;c.innerHTML='<span class="uc-n"><b>Lucía</b><small>Operador/a</small></span><button type="button" class="btn sm" data-act="mi-clave">Mi clave</button><button type="button" class="btn sm" data-act="salir">Salir</button>';const s=document.getElementById('syncChip');s.hidden=false;s.className='pill p-ok';s.textContent='☁ Sincronizado';CM.huella.activa=()=>true;document.body.appendChild(document.createElement('i'))})()""")
+    p.wait_for_timeout(300)
+    chk(ev("document.documentElement.scrollWidth-document.documentElement.clientWidth") <= 0, 'con la nube conectada la pantalla no se corre de costado')
+    chk(ev("document.querySelector('header.top').getBoundingClientRect().height") < 80, 'barra de arriba en una sola línea')
+    chk(not p.locator('#userChip').is_visible() and not p.locator('#syncChip').is_visible() and p.locator('#btnHuella').is_visible(), 'arriba queda la huella; cuenta y nube van a «Más»')
+    n = p.locator('#mvTab .mv-t').count()
+    chk(n == 4 and abs(ev("(()=>{const t=document.getElementById('mvTab').children;return t[t.length-1].getBoundingClientRect().right})()") - 384) < 3, 'barra de abajo ocupa todo el ancho con los botones del rol (%d)' % n)
+    p.locator('#mvTab [data-act="mv-mas"]').tap(); p.wait_for_timeout(300)
+    bx = ev("(()=>{const b=document.querySelector('#modalRoot .md').getBoundingClientRect();return [b.top,b.left,b.width,b.height]})()")
+    chk(bx[0] == 0 and bx[1] == 0 and bx[2] == 390 and bx[3] == 860, '«Más» ocupa toda la pantalla')
+    chk(p.locator('#mdT').is_visible() and ev("(()=>{const d=document.querySelector('#modalRoot .bd');d.scrollTop=9999;return d.scrollTop>0})()") and p.locator('#mdT').is_visible(), '«Más» se desplaza y el título queda fijo')
+    chk(ev("[...document.querySelectorAll('.mv-cb .btn')].map(x=>x.dataset.act).join()") == 'mi-clave,tema-ciclo,salir', '«Más» trae Mi clave, Tema y Salir')
+    p.locator('.mv-cb [data-act="mi-clave"]').tap(); p.wait_for_timeout(300)
+    chk(ev("document.getElementById('modalRoot').className") == '' and p.locator('#mdT').text_content() == 'Cambiar mi clave', 'Mi clave abre su ventana normal (no a pantalla completa)')
+    chk(not errs, 'rol limitado sin errores de JavaScript: %s' % errs[:2]); p.close()
     # ---- computadora: igual que antes ----
     p, errs = pagina(1280); ev = p.evaluate
     p.goto(U + '#/pacientes'); p.wait_for_timeout(500)
