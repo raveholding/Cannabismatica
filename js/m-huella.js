@@ -132,16 +132,39 @@
       (s ? '<button class="btn pri" data-act="hu-emparejar">' + (p && s.emparejado ? 'Volver a emparejar' : 'Emparejar este navegador') + '</button>' : '') +
       (H.listo() ? '<button class="btn" data-act="hu-probar">Probar: identificar una huella</button>' : '') +
       (adm ? '<button class="btn bad" data-act="hu-off">Apagar</button>' : '') + '</div>' +
+      (s ? '' : diagnostico()) +
       '<details style="margin-top:12px"' + (s ? '' : ' open') + '><summary><b>Cómo se instala (una sola vez por PC)</b></summary><ol class="hint" style="margin:8px 0 0;padding-left:20px">' +
       '<li>Enchufá el lector y instalá el software oficial de ZKTeco («ZKFinger SDK for Windows» o el driver del ZK9500) desde <a href="https://www.zkteco.com/en/ZKFingerSDKforWindows/ZKFinger-SDK-for-Windows" target="_blank" rel="noopener noreferrer">zkteco.com</a>.</li>' +
       '<li>Descargá en la misma carpeta el <a href="descargas/vbong-huellas.exe" download>agente del lector</a> (Windows de 64 bits; <a href="descargas/vbong-huellas-32bits.exe" download>32 bits</a>) y el <a href="descargas/Instalar%20agente%20de%20huellas.cmd" download>instalador</a>. Ejecutá el instalador: copia el agente a tu usuario y lo deja arrancando solo con Windows (no pide administrador). Windows puede avisar que el programa no está firmado: «Más información» → «Ejecutar de todas formas».</li>' +
       '<li>Volvé a esta pantalla: el lector aparece solo. Tocá «Emparejar este navegador», mirá el código que aparece en la PC y escribilo acá. Si el navegador pregunta si el sitio puede acceder a dispositivos de la red local, respondé «Permitir».</li></ol></details></section>';
     return h;
   }
+  /* ---------- «No lo detecta»: permiso del navegador y prueba directa del agente ---------- */
+  H.permiso = '';
+  H.verPermiso = function () {
+    var P = g.navigator.permissions, nombres = ['loopback-network', 'local-network-access', 'local-network'];
+    if (!P || !P.query) return Promise.resolve('');
+    return (function prob(i) {
+      if (i >= nombres.length) return Promise.resolve('');
+      return P.query({ name: nombres[i] }).then(function (r) { return r.state; }, function () { return prob(i + 1); });
+    })(0).then(function (st) { H.permiso = st || ''; return H.permiso; });
+  };
+  function diagnostico() {
+    var pm = H.permiso, url = base() + '/estado';
+    var perm = pm === 'denied' ? '<div class="note bad" style="margin:0 0 10px"><b>El navegador tiene bloqueado el acceso al lector.</b> Tocá el ícono que está a la izquierda de la dirección (el candado o los controles) → <b>Configuración del sitio</b> → <b>Red local</b> (o «Dispositivos de la red local») → <b>Permitir</b>. Después recargá la página.</div>' :
+      pm === 'prompt' ? '<div class="note info" style="margin:0 0 10px">Tocá <b>Buscar el lector ahora</b>. Si el navegador pregunta si este sitio puede <b>buscar y conectarse a dispositivos de la red local</b>, elegí <b>Permitir</b>: es la forma en que el sistema habla con el agente de esta PC.</div>' : '';
+    return '<div class="hu-diag" style="margin-top:14px;padding:14px 16px;border:1px solid var(--bd);border-radius:14px;background:var(--s2)">' +
+      '<b style="display:block;margin-bottom:8px">¿Ya lo instalaste y no aparece? Revisá en este orden:</b>' + perm +
+      '<ol class="hint" style="margin:0;padding-left:20px;display:grid;gap:6px">' +
+      '<li><b>¿El agente está abierto?</b> <a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">Abrir la prueba del agente</a>. Si se ve un texto que empieza con <code>{"agente":"vbong-huellas"</code>, el agente funciona: seguí con el paso 2. Si dice «No se puede acceder a este sitio», el agente no está abierto: buscá <b>vbong-huellas.exe</b> y abrilo con doble clic (tiene que aparecer el aviso «El agente del lector está funcionando»). Si Windows o el antivirus lo bloquearon, elegí «Más información» → «Ejecutar de todas formas» o permitilo en el antivirus.</li>' +
+      '<li><b>¿El navegador tiene permiso?</b> Desde fines de 2025, Chrome y Edge piden permiso para que un sitio hable con programas de la propia PC. Tocá el ícono a la izquierda de la dirección → <b>Configuración del sitio</b> → <b>Red local</b> → <b>Permitir</b>, y recargá. En Brave, además, bajá los escudos de este sitio.</li>' +
+      '<li><b>Tocá «Buscar el lector ahora».</b> Si el agente aparece pero dice «Falta el software de ZKTeco», instalá el ZKFinger SDK (paso 1 de abajo) y reiniciá la PC.</li></ol></div>';
+  }
   var vPer = CM.VIEWS.perifericos;
   if (vPer) CM.VIEWS.perifericos = function () {
     var out = vPer.apply(this, arguments);
     if (activa() && !H.ts) setTimeout(H.detectar, 0);
+    if (activa() && H.permiso === '' && !H._pq) { H._pq = 1; H.verPermiso().then(function (st) { if (st && location.hash.indexOf('#/perifericos') === 0 && CM.render) CM.render(); }); }
     return out + tarjeta();
   };
   CM.forms['huella-on'] = function (f) {
@@ -156,7 +179,7 @@
     var c = cfg(); c.on = false; CM.db.cfg.huella = c;
     CM.audit('Lector de huellas apagado', 'Las huellas guardadas en las PC no se borran'); CM.save(); CM.render();
   };
-  CM.acts['hu-buscar'] = function () { H.detectar().then(function (s) { CM.render(); CM.toast(s ? (s.lector ? 'Lector encontrado.' : 'Agente encontrado; el lector no está conectado.') : 'No se encontró el agente en esta PC.', !s); }); };
+  CM.acts['hu-buscar'] = function () { H.ts = 0; H.detectar().then(function (s) { return H.verPermiso().then(function () { return s; }); }).then(function (s) { CM.render(); CM.toast(s ? (s.lector ? 'Lector encontrado.' : 'Agente encontrado; el lector no está conectado.') : 'No se encontró el agente en esta PC: seguí los pasos de «¿Ya lo instalaste y no aparece?».', !s); }); };
   CM.acts['hu-emparejar'] = function () {
     if (!CM.need('perifericos', 'oper')) return;
     fetch(base() + '/emparejar/iniciar', { method: 'POST', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function () {
