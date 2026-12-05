@@ -5,6 +5,14 @@ Adelante está el **menú público** (REPROCANN, talleres, cursos, servicios, cl
 
 Sitio: https://raveholding.github.io/Cannabismatica/
 
+## Novedades (2026-12-05, 3.ª parte) · Celular más simple, como el Sistema VB
+Sólo cambia en pantallas de menos de 900 px (en la computadora todo queda igual) (`js/m-movil.js`):
+- **Barra de abajo fija con 5 botones**: Inicio · Dispensa · Pacientes · Caja · **Más**. Antes era una tira de 25 pantallas para deslizar. «Más» abre todas las pantallas ordenadas por sección, con sus permisos y avisos.
+- **Tablas como tarjetas**: cada fila es una tarjeta con sus datos (sin deslizar de costado); tocar la tarjeta abre lo mismo que antes. Las planillas con muchos campos para completar quedan como estaban.
+- **Indicadores de a dos por fila**, **ayudas largas plegadas** (se tocan para leer completas) y sin el botón de búsqueda repetido arriba. «Registrar dispensación» sigue flotando, ahora por encima de la barra.
+- Corrección: en la Dispensa, la grilla «Más dispensados» quedaba fija al bajar la pantalla y tapaba los lotes.
+- Prueba nueva: `t/e2e_movil_1205.py` (17 controles).
+
 ## Novedades (2026-12-05, 2.ª parte) · La huella en todos los trámites y el Inicio respeta los permisos
 - **Huella en cada visita** (con el lector activo): botón **«☝ Huella»** en la barra de arriba (o **Alt + H**) que identifica al paciente y abre su legajo, desde donde se hace cualquier trámite (dispensa, donación, REPROCANN, documentos, sellos, cupones…). En el Inicio, «Identificar con huella» junto al buscador. Todo campo «Paciente» de una ventana o formulario suma «☝ Identificar con huella» para completarlo. La dispensa conserva su botón (sin duplicar) y la pantalla Dispensa también lo tiene. Si la huella no está en un legajo, se sigue buscando por nombre, legajo o documento. Cada identificación queda en la auditoría (`js/m-huella2.js`).
 - **Corrección:** el **resumen del Inicio** (pacientes, dispensaciones del mes, donaciones del mes, REPROCANN de la ONG, gráfico de 14 días y últimas dispensaciones) se mostraba a cualquier rol aunque no tuviera permiso de **Dashboard**. Ahora sólo lo ve quien tiene ese permiso, el importe donado sólo quien tiene permiso de **Donaciones**, y las alertas de stock sólo quien ve **Trazabilidad / Stock**. Sin permiso, el Inicio queda con el buscador de pacientes y las alertas.

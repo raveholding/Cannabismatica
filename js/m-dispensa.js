@@ -72,7 +72,7 @@
     return '<div class="page-h"><div><h1>Dispensa</h1><p>Mostrador de dispensa: elegí los lotes, el paciente y dispensá con F12. Se registra con trazabilidad del lote y la donación voluntaria.</p></div></div>' + bar() +
       '<div class="dz"><div class="dz-a"><section class="card"><input class="in" type="search" id="dzQ" placeholder="🔎 Buscar genética, lote o preparado (F11) · Enter agrega" value="' + esc(ST.q) + '" autocomplete="off" aria-label="Buscar lote">' +
       (prods.length > 1 ? '<div class="dz-ch" role="group" aria-label="Preparados"><button type="button" class="chip' + (ST.prod ? '' : ' on') + '" data-act="dz-prod" data-p="">Todos</button>' + prods.map(function (k) { return '<button type="button" class="chip' + (ST.prod === k ? ' on' : '') + '" data-act="dz-prod" data-p="' + k + '">' + (ICO[k] || '') + ' ' + esc(CM.PRODUCTOS[k].n) + '</button>'; }).join('') + '</div>' : '') +
-      (t.length && !ST.q && !ST.prod ? '<h3 class="dz-h">⚡ Más dispensados</h3><div class="dz-g top">' + t.map(function (l) { return tile(l, 1); }).join('') + '</div><h3 class="dz-h">Todos los lotes</h3>' : '') +
+      (t.length && !ST.q && !ST.prod ? '<h3 class="dz-h">⚡ Más dispensados</h3><div class="dz-g dz-top">' + t.map(function (l) { return tile(l, 1); }).join('') + '</div><h3 class="dz-h">Todos los lotes</h3>' : '') +
       '<div id="dzList">' + grilla() + '</div></section></div><div class="dz-b" id="dzTk">' + ticket() + '</div></div>';
   };
   function enDz() { return /^#\/dispensa(\b|$)/.test(g.location.hash); }
@@ -186,7 +186,7 @@
     '.dz-bar .fk.gold{background:var(--ac);border-color:var(--ac);color:var(--ac-ink)}.dz-bar .fk.gold small{color:var(--ac-ink)}.dz-bar .fk:focus-visible,.dz-t:focus-visible{outline:3px solid var(--ac);outline-offset:2px}' +
     '.dz{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(340px,1fr);gap:14px;align-items:start}.dz-b{position:sticky;top:72px}' +
     '.dz-ch{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 2px}.dz-ch .chip{border:1px solid var(--bd);background:var(--s2);color:var(--tx);border-radius:999px;padding:6px 12px;min-height:44px;font:inherit;font-size:.9rem;cursor:pointer}.dz-ch .chip.on{background:var(--ac);color:var(--ac-ink);border-color:var(--ac)}' +
-    '.dz-h{margin:16px 0 8px;font-size:1rem}.dz-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}.dz-g.top{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}' +
+    '.dz-h{margin:16px 0 8px;font-size:1rem}.dz-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}.dz-g.dz-top{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}' +
     '.dz-t{border:1px solid var(--bd);background:var(--s2);border-radius:14px;padding:10px;display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;cursor:pointer;font:inherit;color:var(--tx);min-height:150px}.dz-t:hover{border-color:var(--ac)}.dz-t.sm{min-height:120px}' +
     '.dz-ic{width:100%;aspect-ratio:16/9;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.8rem}.dz-ic.sm{width:40px;height:40px;aspect-ratio:auto;font-size:1.2rem;flex:none}.dz-n{font-weight:600;line-height:1.25}.dz-p{font-size:1.05rem;margin-top:auto}.dz-p small{font-weight:400;color:var(--mu)}' +
     '.dz-lb{display:block;font-size:.85rem;color:var(--mu);margin:10px 0 4px}.dz-ls{display:flex;flex-direction:column;gap:8px;margin-top:8px;max-height:48vh;overflow:auto}' +
@@ -197,6 +197,6 @@
     '@media(max-width:1100px){.dz-bar{grid-template-columns:repeat(6,minmax(0,1fr))}.dz{grid-template-columns:1fr}.dz-b{position:static}}' +
     '@media(max-width:900px){.dz-bar{position:static}.dz-mob{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:60;background:var(--s1);border-top:1px solid var(--bd);padding:10px 14px calc(10px + env(safe-area-inset-bottom));align-items:center;justify-content:space-between;gap:12px}' +
     '.dz-mob b{display:block;font-size:1.4rem}.dz-mob .btn{min-width:140px;min-height:48px;justify-content:center}body:has(.dz-mob) #main{padding-bottom:90px}}' +
-    '@media(max-width:560px){.dz-bar{display:flex;overflow-x:auto;padding-bottom:6px}.dz-bar .fk{flex:0 0 84px}.dz-g,.dz-g.top{grid-template-columns:repeat(2,minmax(0,1fr))}}';
+    '@media(max-width:560px){.dz-bar{display:flex;overflow-x:auto;padding-bottom:6px}.dz-bar .fk{flex:0 0 84px}.dz-g,.dz-g.dz-top{grid-template-columns:repeat(2,minmax(0,1fr))}}';
   d.head.appendChild(st);
 })(window);
