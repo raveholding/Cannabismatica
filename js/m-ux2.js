@@ -1,6 +1,6 @@
 /* Sistema VB ONG · Diseño V27 (2026-11-12), adaptado de Sistema VB V27.2 (demo Di Parma) sin cambiar colores ni logo:
    · Menú lateral por secciones plegables (Gestión · Comunidad · Sistema). Se recuerda en cada equipo; la sección de la
-     pantalla abierta siempre queda desplegada. Con la sección cerrada, el título muestra la suma de sus avisos.
+     pantalla abierta se abre sola al entrar (y se puede plegar igual, sin avisos). Con la sección cerrada, el título muestra la suma de sus avisos.
    · Números de aviso en cada entrada del menú (REPROCANN, stock, caja, pedidos de RR. HH., solicitudes del menú).
    · Botón principal «Registrar dispensación» [F1] arriba del menú (y flotante en el celular), sólo si el rol puede dispensar.
    · Campana de avisos en la barra con el total; al tocarla se abre la lista (antes eran fichas que apretaban el buscador).
@@ -36,7 +36,7 @@
       if (cur && el.tagName === 'A') cur.appendChild(el);
     });
     [].forEach.call(nav.querySelectorAll('.nav-g'), function (w) {
-      var t = w.getAttribute('data-g'), activo = !!w.querySelector('a[aria-current="page"]'), ab = activo || est[t] !== false;
+      var t = w.getAttribute('data-g'), activo = !!w.querySelector('a[aria-current="page"]'), ab = activo ? CM._navPleg !== t + '|' + location.hash : est[t] !== false;
       w.classList.toggle('cerr', !ab); w.querySelector('.nav-gh').setAttribute('aria-expanded', String(ab));
       var n = 0, bad = false; [].forEach.call(w.querySelectorAll('.nav-badge'), function (b) { n += +b.textContent || 0; if (!b.classList.contains('warn')) bad = true; });
       var gn = w.querySelector('.nav-gn'); gn.hidden = !n || ab; gn.textContent = n; gn.className = 'nav-gn' + (bad ? '' : ' warn');
@@ -44,8 +44,9 @@
   }
   CM.acts['nav-g'] = function (t) {
     var w = t.closest('.nav-g'), k = t.getAttribute('data-g'), est = leer(), ab = w.classList.contains('cerr');
-    if (!ab && w.querySelector('a[aria-current="page"]')) { CM.toast('Esta sección tiene la pantalla abierta: queda desplegada.'); return; }
-    est[k] = ab; guardar(est); w.classList.toggle('cerr', !ab); t.setAttribute('aria-expanded', String(ab));
+    /* la sección de la pantalla abierta también se pliega (sin aviso); al ir a otra pantalla de esa sección vuelve a abrirse */
+    if (w.querySelector('a[aria-current="page"]')) CM._navPleg = ab ? '' : k + '|' + location.hash;
+    else { est[k] = ab; guardar(est); } w.classList.toggle('cerr', !ab); t.setAttribute('aria-expanded', String(ab));
     var gn = w.querySelector('.nav-gn'); gn.hidden = ab || !(+gn.textContent);
   };
 
