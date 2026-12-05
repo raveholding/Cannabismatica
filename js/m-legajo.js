@@ -121,14 +121,15 @@
         CM.driveModo && CM.driveModo() === 'verificando' ? 'Verificando la conexión con el Drive de la ONG…' :
         'Por ahora la conexión con Google Drive es manual: una persona de la ONG toca «Conectar» y el permiso dura la sesión de ese equipo' + (cid ? '.' : ' (falta cargar el Client ID de Google en Trazabilidad → Planilla de cultivo).') + ' Con el Drive de la ONG conectado una vez en el servidor (tarjeta de arriba), las carpetas se crean solas y nadie tiene que conectar nada.') + '</p></section>';
   };
+  /* 2026-12-05: en el legajo sólo aparece si falta algo (ingreso incompleto o historia sin completar/verificar).
+     Sin el botón «Abrir formulario de historia»: abría el formulario vacío y eso ya se hizo al inicio del trámite. */
   CM.legajoFormsHtml = function (p) {
     var f = CM.legajoForms(p), cls = { ok: 'p-ok', rev: 'p-info', pend: 'p-warn' };
-    var urlH = CM.db.ong && CM.db.ong.urlHistoria && /^https:\/\//.test(CM.db.ong.urlHistoria) ? CM.db.ong.urlHistoria : '';
-    var hojaTxt = p.hojaTs && p.hojaH === huella(p) ? '<span class="pill p-ok">En la hoja de legajos</span>' : '<span class="pill p-warn">Hoja pendiente de actualizar</span>';
-    return '<section class="card" style="margin-top:14px"><div class="row sp"><h3 style="margin:0">Formularios del legajo</h3>' + hojaTxt + '</div><div class="kv" style="margin-top:10px">' +
+    if (f.ing.k === 'ok' && f.hc.k === 'ok') return '';
+    return '<section class="card" style="margin-top:14px"><div class="row sp"><h3 style="margin:0">Formularios del legajo</h3></div><div class="kv" style="margin-top:10px">' +
       '<div><b>Formulario de ingreso</b><br><span class="pill ' + cls[f.ing.k] + '">' + esc(f.ing.t) + '</span>' + (f.ing.falt.length ? '<br><small class="hint">Falta: ' + esc(f.ing.falt.join(', ')) + '</small>' : '') + '</div>' +
       '<div><b>Historia clínica</b><br><span class="pill ' + cls[f.hc.k] + '">' + esc(f.hc.t) + '</span>' + (f.hc.k === 'pend' ? '<br><small class="hint">Se completa desde el botón «Completar historia clínica».</small>' : '') + '</div></div>' +
-      (urlH ? '<p style="margin:10px 0 0"><a class="btn sm" href="' + esc(urlH) + '" target="_blank" rel="noopener noreferrer">Abrir formulario de historia</a></p>' : '') + '</section>';
+      '</section>';
   };
   CM.acts['legajo-lote'] = function () {
     if (!CM.need('pacientes', 'oper') || est.busy) return;
