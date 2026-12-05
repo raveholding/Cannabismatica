@@ -36,7 +36,7 @@ import (
 	"time"
 )
 
-const version = "1.0.0 (2026-11-21)"
+const version = "1.1.0 (2026-12-05)"
 
 type Config struct {
 	Puerto   int      `json:"puerto"`
@@ -199,10 +199,16 @@ func estadoPublico() map[string]interface{} {
 		tr = trabajo.Tipo
 	}
 	mu.Unlock()
-	return map[string]interface{}{
+	m := map[string]interface{}{
 		"agente": "vbong-huellas", "version": version, "equipo": cfg.Equipo, "sdk": lector.SDK(), "lector": lector.Conectado(),
 		"modelo": lector.Nombre(), "info": lector.Info(), "emparejado": len(clave) == 32, "plantillas": n, "ocupado": tr, "simulado": sim != nil,
 	}
+	if dt, es := lector.(interface{ Detalle() map[string]interface{} }); es {
+		for k, v := range dt.Detalle() {
+			m[k] = v
+		}
+	}
+	return m
 }
 
 func nuevoTrabajo(tipo string, pasos int) (*Trabajo, bool) {

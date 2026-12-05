@@ -124,7 +124,7 @@
     }
     h += '<div class="kv">' +
       '<div><small>Agente en esta PC</small><b>' + (s ? 'Detectado · versión ' + esc(s.version) + ' · ' + esc(s.equipo) : 'No detectado') + '</b></div>' +
-      '<div><small>Software de ZKTeco</small><b>' + (s ? (s.sdk ? 'Instalado' : 'Falta instalarlo') : '—') + '</b></div>' +
+      '<div><small>Software de ZKTeco</small><b>' + (s ? (s.sdk ? 'Instalado' : (s.sdkDetalle && /^Buscando/.test(s.sdkDetalle) ? 'Buscando…' : 'No se encuentra')) : '—') + '</b></div>' +
       '<div><small>Lector</small><b>' + (s ? (s.lector ? 'Conectado' + (s.info && s.info.dpi ? ' · ' + esc(s.info.ancho) + '×' + esc(s.info.alto) + ' · ' + esc(s.info.dpi) + ' dpi' : '') : 'No se detecta') : '—') + '</b></div>' +
       '<div><small>Este navegador</small><b>' + (p && s && s.emparejado ? 'Emparejado con ' + esc(p.equipo || s.equipo) : 'Sin emparejar') + '</b></div>' +
       '<div><small>Huellas guardadas en esta PC</small><b>' + (s ? esc(s.plantillas) : '—') + '</b></div></div>' +
@@ -132,10 +132,10 @@
       (s ? '<button class="btn pri" data-act="hu-emparejar">' + (p && s.emparejado ? 'Volver a emparejar' : 'Emparejar este navegador') + '</button>' : '') +
       (H.listo() ? '<button class="btn" data-act="hu-probar">Probar: identificar una huella</button>' : '') +
       (adm ? '<button class="btn bad" data-act="hu-off">Apagar</button>' : '') + '</div>' +
-      (s ? '' : diagnostico()) +
+      (s ? '' : diagnostico()) + (s ? sdkAviso(s) : '') +
       '<details style="margin-top:12px"' + (s ? '' : ' open') + '><summary><b>Cómo se instala (una sola vez por PC)</b></summary><ol class="hint" style="margin:8px 0 0;padding-left:20px">' +
       '<li>Enchufá el lector y instalá el software oficial de ZKTeco («ZKFinger SDK for Windows» o el driver del ZK9500) desde <a href="https://www.zkteco.com/en/ZKFingerSDKforWindows/ZKFinger-SDK-for-Windows" target="_blank" rel="noopener noreferrer">zkteco.com</a>.</li>' +
-      '<li>Descargá en la misma carpeta el <a href="descargas/vbong-huellas.exe" download>agente del lector</a> (Windows de 64 bits; <a href="descargas/vbong-huellas-32bits.exe" download>32 bits</a>) y el <a href="descargas/Instalar%20agente%20de%20huellas.cmd" download>instalador</a>. Ejecutá el instalador: copia el agente a tu usuario y lo deja arrancando solo con Windows (no pide administrador). Windows puede avisar que el programa no está firmado: «Más información» → «Ejecutar de todas formas».</li>' +
+      '<li>Descargá en la misma carpeta el <a href="descargas/vbong-huellas.exe?v=110" download>agente del lector</a> (Windows de 64 bits; <a href="descargas/vbong-huellas-32bits.exe?v=110" download>32 bits</a>) y el <a href="descargas/Instalar%20agente%20de%20huellas.cmd?v=110" download>instalador</a>. Ejecutá el instalador: copia el agente a tu usuario y lo deja arrancando solo con Windows (no pide administrador). Windows puede avisar que el programa no está firmado: «Más información» → «Ejecutar de todas formas».</li>' +
       '<li>Volvé a esta pantalla: el lector aparece solo. Tocá «Emparejar este navegador», mirá el código que aparece en la PC y escribilo acá. Si el navegador pregunta si el sitio puede acceder a dispositivos de la red local, respondé «Permitir».</li></ol></details></section>';
     return h;
   }
@@ -149,6 +149,20 @@
       return P.query({ name: nombres[i] }).then(function (r) { return r.state; }, function () { return prob(i + 1); });
     })(0).then(function (st) { H.permiso = st || ''; return H.permiso; });
   };
+  var AG_VER = '1.1.0';
+  function verMenor(a, b) { a = String(a || '0').split(/[ .]/); b = b.split('.'); for (var i = 0; i < 3; i++) { var x = +a[i] || 0, y = +b[i] || 0; if (x !== y) return x < y; } return false; }
+  function sdkAviso(s) {
+    var viejo = verMenor(s.version, AG_VER), h = '';
+    if (viejo && !s.sdk) h += '<div class="note warn" style="margin-top:14px"><b>Actualizá el agente del lector (versión ' + AG_VER + ').</b> La versión nueva busca el software de ZKTeco en todas las carpetas donde suele instalarse y explica qué falta. Descargá de nuevo el <a href="descargas/vbong-huellas.exe?v=110" download>agente</a> y el <a href="descargas/Instalar%20agente%20de%20huellas.cmd?v=110" download>instalador</a> en la misma carpeta y ejecutá el instalador: cierra la versión anterior y la reemplaza (las huellas guardadas no se tocan).</div>';
+    if (!s.sdk && s.sdkDetalle) {
+      var arq = /bits: descarg/.test(s.sdkDetalle), otro = s.bits === 64 ? '32bits' : '';
+      h += '<div class="note ' + (/^Buscando/.test(s.sdkDetalle) ? 'info' : 'bad') + '" style="margin-top:14px"><b>Software de ZKTeco:</b> ' + esc(s.sdkDetalle) +
+        (arq ? '<br>Guardá en una carpeta nueva el <a href="descargas/vbong-huellas' + (otro ? '-32bits' : '') + '.exe?v=110" download>agente de ' + (otro ? '32' : '64') + ' bits</a> y el <a href="descargas/Instalar%20agente%20de%20huellas.cmd?v=110" download>instalador</a> (sólo esos dos archivos) y ejecutá el instalador.' : '') + '</div>';
+    }
+    if (!s.sdk && !viejo && !(s.sdkDetalle && /^Buscando|bits: descarg/.test(s.sdkDetalle))) h += '<p class="hint" style="margin:8px 0 0">El instalador correcto es <b>«ZKFinger SDK for Windows»</b> (en la página de ZKTeco: Soporte → Descargas → SDK). El driver del lector solo no trae la biblioteca <code>libzkfp.dll</code> que usa el sistema. Después de instalarlo, reiniciá la PC.</p>';
+    if (s.sdk && !s.lector) h += '<div class="note warn" style="margin-top:14px">El software de ZKTeco está listo' + (s.sdkRuta ? ' (' + esc(s.sdkRuta) + ')' : '') + ', pero no se ve el lector. Desenchufalo y volvé a enchufarlo (mejor directo a la PC, sin alargues ni hubs) y esperá unos segundos.</div>';
+    return h;
+  }
   function diagnostico() {
     var pm = H.permiso, url = base() + '/estado';
     var perm = pm === 'denied' ? '<div class="note bad" style="margin:0 0 10px"><b>El navegador tiene bloqueado el acceso al lector.</b> Tocá el ícono que está a la izquierda de la dirección (el candado o los controles) → <b>Configuración del sitio</b> → <b>Red local</b> (o «Dispositivos de la red local») → <b>Permitir</b>. Después recargá la página.</div>' :
