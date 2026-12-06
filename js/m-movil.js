@@ -7,6 +7,21 @@
    No se quita ninguna función: todo sigue en el mismo lugar, sólo ordenado para el dedo. */
 (function (g) {
   'use strict';
+  /* rótulos por columna real; entiende encabezados de dos filas (rowspan/colspan): «Riego · PH», «R. Off · EC» */
+  function rotulos(t) {
+    var filas = t.querySelectorAll('thead tr'), grid = [], ocupa = [];
+    Array.prototype.forEach.call(filas, function (tr, r) {
+      var c = 0;
+      Array.prototype.forEach.call(tr.cells, function (h) {
+        while (ocupa[r] && ocupa[r][c]) c++;
+        var cs = +h.getAttribute('colspan') || 1, rs = +h.getAttribute('rowspan') || 1, tx = (h.textContent || '').replace(/[↑↓↕⇅]/g, '').trim();
+        for (var i = 0; i < cs; i++) { (grid[c + i] = grid[c + i] || []).push({ tx: tx, grupo: cs > 1 }); for (var j = 1; j < rs; j++) { (ocupa[r + j] = ocupa[r + j] || [])[c + i] = 1; } }
+        c += cs;
+      });
+    });
+    return grid.map(function (col) { return col.map(function (x) { return x.tx; }).filter(Boolean).join(' · '); });
+  }
+
   var CM = g.CM, d = g.document; if (!CM) return;
   var MQ = g.matchMedia('(max-width:899px)');
   function esMovil() { return MQ.matches && !d.body.classList.contains('pub'); }
@@ -75,7 +90,7 @@
     if (!esMovil()) return;
     Array.prototype.forEach.call(d.querySelectorAll('#main table, #modalRoot table'), function (t) {
       if (t.dataset.mv === '1' && !t.querySelector('tbody tr:not([data-mv])')) return;
-      var th = Array.prototype.map.call(t.querySelectorAll('thead th'), function (h) { return (h.textContent || '').replace(/[↑↓↕⇅]/g, '').trim(); });
+      var th = rotulos(t);
       if (!th.length) return;
       var filas = t.querySelectorAll('tbody tr').length, campos = t.querySelectorAll('tbody select, tbody input:not([type=checkbox]):not([type=hidden])').length;
       if (filas && campos > filas * 3) { t.dataset.mv = '1'; return; } /* matrices de permisos o planillas: quedan con desplazamiento */
@@ -150,6 +165,12 @@
     'table.mv-c td{display:block;border:0;padding:1px 0;text-align:left;font-size:13px;min-height:0;max-width:100%}' +
     'table.mv-c td:first-child{flex:1 1 100%;font-size:15px}' +
     'table.mv-c td[data-l]:not(:first-child)::before{content:attr(data-l) ": ";color:var(--mu);font-weight:500}' +
+    /* matriz de permisos: cada módulo es una tarjeta chica con sus 3 selectores en una fila (antes ocupaba ~7.000 px) */
+    'form[data-form="perms"] table.mv-c tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 8px;padding:8px 10px;margin:0 0 6px}' +
+    'form[data-form="perms"] table.mv-c td{min-width:0}form[data-form="perms"] table.mv-c td:first-child{grid-column:1/-1;font-size:14px;font-weight:600}' +
+    'form[data-form="perms"] table.mv-c td:has(> .pill){display:none}' +
+    'form[data-form="perms"] table.mv-c td[data-l]:not(:first-child)::before{display:block;font-size:11px;margin-bottom:2px}' +
+    'form[data-form="perms"] table.mv-c select{width:100%;min-width:0;min-height:40px;font-size:13px;padding:0 6px}' +
     'table.mv-c td:empty{display:none}table.mv-c td.mv-full,table.mv-c td:has(> .btn),table.mv-c td:has(> .row){flex:1 1 100%}' +
     'table.mv-c td .row{gap:6px;flex-wrap:wrap}table.mv-c td input,table.mv-c td select{max-width:100%}' +
     '#main .page-h{margin-bottom:12px}' +
