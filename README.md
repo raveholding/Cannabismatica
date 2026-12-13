@@ -10,7 +10,7 @@ Sin tocar datos ni quitar funciones (`js/m-vb.js`, más ajustes en `js/app.js` y
 - **Solicitudes del menú público al instante**: el sistema revisa la nube cada 20 s aunque esté minimizado o en otra pestaña, y apenas se vuelve a la pestaña. Antes sólo revisaba con la pestaña a la vista, por eso una solicitud podía tardar 40 minutos en aparecer.
 - **Aviso como el de las transferencias de VB**: en pantalla, con sonido, en voz alta y con notificación del navegador. Se configura (y se prueba) en Solicitudes.
 - **Historial de dispensas como auditoría**: hora, legajo, donación y medio, quién dispensó, cómo se identificó al paciente (huella o búsqueda) y el detalle completo de cada dispensa (trazabilidad y auditoría). Filtro por usuario.
-- **Resumen**: fila «¿Qué querés hacer?» arriba (según los permisos de cada usuario).
+- **Resumen**: fila «¿Qué querés hacer?» y la fila «Hoy» (donaciones frente a ayer, dispensado, equipo presente y solicitudes), según los permisos de cada usuario.
 - **Menú con los íconos de VB** y barra lateral clara en el tema claro (el oscuro queda igual). Paleta de la marca.
 - **Celular**: barra de abajo Dispensa · REPROCANN · Pacientes · Historia clínica (Solicitudes) · Más.
 

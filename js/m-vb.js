@@ -42,9 +42,26 @@
       return '<a class="vb-q' + (t[4] ? ' pri' : '') + '" href="#/' + t[0] + '"><span class="vb-qe" aria-hidden="true">' + t[1] + '</span><span><b>' + esc(t[2]) + '</b><small>' + esc(t[3]) + '</small></span></a>';
     }).join('') + '</div></section>';
   }
+  function hoyRow() {
+    var db = CM.db, h = CM.hoy(), ay = CM.addDays ? CM.addDays(h, -1) : '';
+    var dh = (db.disp || []).filter(function (x) { return x.fecha === h && !x.anulada; });
+    var apD = function (f) { return (db.aportes || []).filter(function (a) { return a.fecha === f && a.estado !== 'anulado' && !a.anulado; }).reduce(function (s, a) { return s + (a.cent || 0); }, 0); };
+    var aH = apD(h), aA = ay ? apD(ay) : 0, vr = aA ? Math.round((aH - aA) / aA * 100) : null;
+    var gr = dh.filter(function (x) { return x.unidad === 'g'; }).reduce(function (s, x) { return s + (+x.cant || 0); }, 0), un = dh.filter(function (x) { return x.unidad !== 'g'; }).reduce(function (s, x) { return s + (+x.cant || 0); }, 0);
+    var ult = {}; (db.fichas || []).filter(function (f) { return f.fecha === h; }).sort(function (a, b) { return String(a.ts).localeCompare(String(b.ts)); }).forEach(function (f) { ult[f.emp] = f.tipo; });
+    var pres = Object.keys(ult).filter(function (k) { return ult[k] === 'entrada'; }).length, staff = (db.staff || []).filter(function (e) { return e.activo !== false; }).length;
+    var sol = ((db.menu && db.menu.hcs) || []).filter(function (x) { return x.estado === 'pendiente'; }).length + ((db.menu && db.menu.turnos) || []).filter(function (x) { return x.estado === 'solicitado'; }).length;
+    var K = [];
+    if (puede('aportes') || puede('caja')) K.push(['Donaciones de hoy', CM.fmtMoney(aH), vr === null ? 'Sin donaciones ayer para comparar' : (vr >= 0 ? '▲ ' : '▼ ') + Math.abs(vr) + ' % frente a ayer']);
+    if (puede('dispensa')) K.push(['Dispensado hoy', (CM.fmtNum ? CM.fmtNum(gr) : gr) + ' g' + (un ? ' + ' + un + ' u' : ''), dh.length + ' entrega(s)']);
+    if (puede('personal')) K.push(['Equipo presente', pres + ' de ' + staff, 'fichó entrada hoy']);
+    if (puede('solicitudes')) K.push(['Solicitudes para atender', String(sol), sol ? 'del menú público, para verificar' : 'Todo al día', sol ? '#/solicitudes' : '']);
+    if (!K.length) return '';
+    return '<section class="vb-hoy" aria-label="Hoy"><div class="vb-hg">' + K.map(function (k) { var tag = k[3] ? 'a' : 'div'; return '<' + tag + ' class="vb-k"' + (k[3] ? ' href="' + k[3] + '"' : '') + '><small>' + esc(k[0]) + '</small><b>' + esc(k[1]) + '</b><span>' + esc(k[2]) + '</span></' + tag + '>'; }).join('') + '</div></section>';
+  }
   function engancharInicio() {
     var V = CM.VIEWS; if (!V.inicio || V.inicio._vb) return;
-    var o = V.inicio; V.inicio = function () { var h = o.apply(this, arguments); try { return tiles() + h; } catch (e) { return h; } }; V.inicio._vb = true;
+    var o = V.inicio; V.inicio = function () { var h = o.apply(this, arguments); try { return tiles() + hoyRow() + h; } catch (e) { return h; } }; V.inicio._vb = true;
   }
 
   /* ---------- Historial de dispensas: datos de auditoría ---------- */
@@ -181,7 +198,9 @@
     '.vb-av{display:flex;align-items:center;gap:12px;padding:14px;border-radius:16px;background:var(--s1,#fff);color:var(--tx,#111);border:2px solid var(--ac,#1F8A70);box-shadow:0 14px 40px rgba(0,0,0,.25);animation:vbav .3s ease-out}' +
     '.vb-av>div{flex:1}.vb-av b{display:block}.vb-av small{color:var(--mu)}.vb-av-i{font-size:26px}.vb-av-x{all:unset;cursor:pointer;font-size:22px;padding:0 6px;color:var(--mu)}' +
     '@keyframes vbav{from{transform:translateY(-12px);opacity:0}to{transform:none;opacity:1}}@media(prefers-reduced-motion:reduce){.vb-av{animation:none}}' +
-    '.vb-avcfg{margin-bottom:14px}';
+    '.vb-avcfg{margin-bottom:14px}' +
+    '.vb-hoy{margin:0 0 16px}.vb-hg{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}.vb-k{display:flex;flex-direction:column;gap:2px;padding:16px;border-radius:18px;border:1px solid var(--bd);background:var(--s1);color:var(--tx);text-decoration:none}' +
+    '.vb-k small{color:var(--mu);font-weight:600}.vb-k b{font-size:1.7rem;letter-spacing:-.02em;color:var(--ac)}.vb-k span{font-size:12.5px;color:var(--mu)}a.vb-k:hover{border-color:var(--ac)}';
   d.head.appendChild(css);
 
   /* ---------- enganche ---------- */
