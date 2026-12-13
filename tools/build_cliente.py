@@ -106,6 +106,12 @@ def main(cfg_path):
     if C.get('css'):
         escribir(os.path.join(dst, 'css', 'cliente.css'), '/* Marca de ' + C['nombre'] + ' */\n' + C['css'] + '\n')
         idx = idx.replace('</head>', '<link rel="stylesheet" href="css/cliente.css?v=' + C['id'] + '1">\n</head>', 1)
+    # huella propia de cada archivo de esta copia (config, pre, cliente…): así nunca queda una versión vieja en caché
+    import hashlib
+    def _huella(m):
+        f = os.path.join(dst, m.group(2))
+        return m.group(1) + m.group(2) + ('?v=' + hashlib.sha256(open(f, 'rb').read()).hexdigest()[:10] if os.path.exists(f) else m.group(3))
+    idx = re.sub(r'((?:src|href)=")((?:js|css)/[^"?#]+)(\?v=[^"]*)', _huella, idx)
     escribir(os.path.join(dst, 'index.html'), idx)
 
     # 6) service worker con caché propia
