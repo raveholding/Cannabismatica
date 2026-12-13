@@ -5,6 +5,15 @@ Adelante está el **menú público** (REPROCANN, talleres, cursos, servicios, cl
 
 Sitio: https://raveholding.github.io/Cannabismatica/
 
+## Novedades (2026-12-13) · Esencia de Vincular Business y solicitudes al instante
+Sin tocar datos ni quitar funciones (`js/m-vb.js`, más ajustes en `js/app.js` y `js/m-movil.js`):
+- **Solicitudes del menú público al instante**: el sistema revisa la nube cada 20 s aunque esté minimizado o en otra pestaña, y apenas se vuelve a la pestaña. Antes sólo revisaba con la pestaña a la vista, por eso una solicitud podía tardar 40 minutos en aparecer.
+- **Aviso como el de las transferencias de VB**: en pantalla, con sonido, en voz alta y con notificación del navegador. Se configura (y se prueba) en Solicitudes.
+- **Historial de dispensas como auditoría**: hora, legajo, donación y medio, quién dispensó, cómo se identificó al paciente (huella o búsqueda) y el detalle completo de cada dispensa (trazabilidad y auditoría). Filtro por usuario.
+- **Resumen**: fila «¿Qué querés hacer?» arriba (según los permisos de cada usuario).
+- **Menú con los íconos de VB** y barra lateral clara en el tema claro (el oscuro queda igual). Paleta de la marca.
+- **Celular**: barra de abajo Dispensa · REPROCANN · Pacientes · Historia clínica (Solicitudes) · Más.
+
 ## Novedades (2026-12-05, 3.ª parte) · Celular más simple, como el Sistema VB
 Sólo cambia en pantallas de menos de 900 px (en la computadora todo queda igual) (`js/m-movil.js`):
 - **Barra de abajo fija con 5 botones**: Inicio · Dispensa · Pacientes · Caja · **Más**. Antes era una tira de 25 pantallas para deslizar. «Más» abre todas las pantallas ordenadas por sección, con sus permisos y avisos.

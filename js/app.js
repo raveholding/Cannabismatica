@@ -149,7 +149,7 @@
     var t = ev.target;
     if (t.hasAttribute && t.hasAttribute('data-ds-lote')) actualizarLote();
     if (t.id === 'trPer' || t.id === 'trProd' || t.id === 'trDesde' || t.id === 'trHasta') { var m = $('#trBody'); if (m) m.innerHTML = trazabilidadCuerpo(); }
-    if (t.id === 'dsFlt' || t.id === 'apFlt' || t.id === 'apMes' || t.id === 'dsMes') { render(); }
+    if (t.id === 'dsFlt' || t.id === 'apFlt' || t.id === 'apMes' || t.id === 'dsMes' || t.id === 'dsUsr') { render(); }
   });
   document.addEventListener('keydown', function (ev) {
     var t = ev.target;
@@ -426,13 +426,15 @@
     var db = CM.db, mes = ($('#dsMes') && $('#dsMes').value) || CM.mesActual();
     var meses = {}; meses[CM.mesActual()] = 1; db.disp.forEach(function (d) { meses[d.fecha.slice(0, 7)] = 1; });
     var ml = Object.keys(meses).sort().reverse();
-    var flt = ($('#dsFlt') && $('#dsFlt').value) || '';
-    var arr = db.disp.filter(function (d) { return (mes === 'todos' || d.fecha.slice(0, 7) === mes) && (!flt || d.prod === flt); }).sort(function (a, b) { return b.ts.localeCompare(a.ts); });
+    var flt = ($('#dsFlt') && $('#dsFlt').value) || '', usr = ($('#dsUsr') && $('#dsUsr').value) || '', usrs = {}; db.disp.forEach(function (d) { if (d.user) usrs[d.user] = 1; });
+    var arr = db.disp.filter(function (d) { return (mes === 'todos' || d.fecha.slice(0, 7) === mes) && (!flt || d.prod === flt) && (!usr || d.user === usr); }).sort(function (a, b) { return b.ts.localeCompare(a.ts); });
     return '<div class="page-h"><div><h1>Dispensaciones</h1><p>Entrega de preparados a pacientes. Cada entrega descuenta el lote y queda en la trazabilidad.</p></div><button class="btn pri" data-act="dispensar" data-dni="">' + CM.icon('plus') + 'Nueva dispensación</button></div>' +
       '<section class="card"><div class="row" style="margin-bottom:12px"><label class="sr" for="dsMes">Mes</label><select id="dsMes" class="in" style="max-width:200px">' + opt('todos', 'Todos los meses', mes === 'todos') + ml.map(function (m) { return opt(m, m.slice(5) + '/' + m.slice(0, 4), m === mes); }).join('') + '</select>' +
-      '<label class="sr" for="dsFlt">Tipo de preparado</label><select id="dsFlt" class="in" style="max-width:260px">' + opt('', 'Todos los preparados', !flt) + Object.keys(CM.PRODUCTOS).map(function (k) { return opt(k, CM.PRODUCTOS[k].n, flt === k); }).join('') + '</select></div>' +
-      (arr.length ? '<div class="tw"><table><thead><tr><th>N.º</th><th>Fecha</th><th>Paciente</th><th>Preparado</th><th class="n">Cantidad</th><th>Lote</th><th>Entregó</th><th></th></tr></thead><tbody>' + arr.map(function (d) {
-        return '<tr' + (d.anulada ? ' class="anulada"' : '') + '><td>' + esc(d.id) + '</td><td>' + CM.fmtFecha(d.fecha) + '</td><td><a href="#/paciente/' + esc(d.dni) + '">' + esc(nombreCorto(nombreDe(d.dni))) + '</a><br><small class="hint">DNI ' + esc(d.dni) + '</small></td><td>' + esc(d.nombre) + '</td><td class="n">' + esc(cantTxt(d.cant, d.unidad)) + '</td><td>' + esc(d.lote) + (d.cu ? '<br><small class="hint">Ciclo ' + esc(d.cu) + '</small>' : '') + '</td><td>' + esc(d.user) + '</td><td>' +
+      '<label class="sr" for="dsFlt">Tipo de preparado</label><select id="dsFlt" class="in" style="max-width:260px">' + opt('', 'Todos los preparados', !flt) + Object.keys(CM.PRODUCTOS).map(function (k) { return opt(k, CM.PRODUCTOS[k].n, flt === k); }).join('') + '</select>' +
+      '<label class="sr" for="dsUsr">Usuario</label><select id="dsUsr" class="in" style="max-width:240px">' + opt('', 'Todos los usuarios', !usr) + Object.keys(usrs).sort().map(function (k) { return opt(k, k, usr === k); }).join('') + '</select></div>' +
+      (arr.length ? '<div class="tw"><table><thead><tr><th>N.º</th><th>Fecha y hora</th><th>Paciente</th><th>Preparado</th><th class="n">Cantidad</th><th>Lote</th><th class="n">Donación</th><th>Dispensó</th><th>Identificación</th><th></th></tr></thead><tbody>' + arr.map(function (d) {
+        var dx = CM.dispExtra ? CM.dispExtra(d) : { ap: '', ident: '' };
+        return '<tr' + (d.anulada ? ' class="anulada"' : '') + '><td><button type="button" class="btn sm" data-act="disp-det" data-id="' + esc(d.id) + '" title="Ver todos los datos de la dispensa">' + esc(d.id) + '</button></td><td>' + CM.fmtFecha(d.fecha) + '<br><small class="hint">' + esc(CM.fmtHora(d.ts)) + ' h</small></td><td><a href="#/paciente/' + esc(d.dni) + '">' + esc(nombreCorto(nombreDe(d.dni))) + '</a><br><small class="hint">' + esc(CM.legDe ? CM.legDe(d.dni) : 'DNI ' + d.dni) + '</small></td><td>' + esc(d.nombre) + '</td><td class="n">' + esc(cantTxt(d.cant, d.unidad)) + '</td><td>' + esc(d.lote) + (d.cu ? '<br><small class="hint">Ciclo ' + esc(d.cu) + '</small>' : '') + '</td><td class="n">' + dx.ap + '</td><td>' + esc(d.user) + '</td><td>' + dx.ident + '</td><td>' +
           (d.anulada ? '<span class="pill p-bad" title="' + esc(d.anulada.motivo) + '">Anulada</span>' : '<div class="row"><button class="btn sm" data-act="etiqueta" data-id="' + esc(d.id) + '">' + CM.icon('qr') + 'Etiqueta</button><button class="btn sm bad" data-act="anular-disp" data-id="' + esc(d.id) + '">Anular</button></div>') + '</td></tr>';
       }).join('') + '</tbody></table></div>' : tablaVacia('No hay dispensaciones en este período.')) + '</section>';
   };
