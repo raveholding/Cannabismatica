@@ -27,7 +27,7 @@ with sync_playwright() as pw:
     p, errs = pagina(390); ev = p.evaluate
     p.goto(U + '#/inicio'); p.wait_for_timeout(500)
     chk(p.locator('#mvTab .mv-t').count() == 5, 'barra de abajo con 5 botones')
-    chk(ev("[...document.querySelectorAll('#mvTab .mv-t span')].map(s=>s.textContent).join('|')") == 'Dispensa|REPROCANN|Pacientes|Historia clínica|Más', 'Dispensa · REPROCANN · Pacientes · Historia clínica · Más')
+    chk(ev("[...document.querySelectorAll('#mvTab .mv-t span:not(.mv-em)')].map(s=>s.textContent).join('|')") == 'Dispensa|REPROCANN|Pacientes|Historia|Más', 'Dispensa · REPROCANN · Pacientes · Historia clínica · Más')
     chk(not p.locator('#nav').is_visible(), 'el menú deslizable de antes no se muestra')
     chk(p.locator('#sideCta').is_visible(), '«Registrar dispensación» sigue a mano (botón flotante)')
     cta, tab = p.locator('#sideCta').bounding_box(), p.locator('#mvTab').bounding_box()
@@ -66,7 +66,7 @@ with sync_playwright() as pw:
     chk(ev("document.querySelector('header.top').getBoundingClientRect().height") < 80, 'barra de arriba en una sola línea')
     chk(not p.locator('#userChip').is_visible() and not p.locator('#syncChip').is_visible() and p.locator('#btnHuella').is_visible(), 'arriba queda la huella; cuenta y nube van a «Más»')
     n = p.locator('#mvTab .mv-t').count()
-    chk(n in (4, 5) and abs(ev("(()=>{const t=document.getElementById('mvTab').children;return t[t.length-1].getBoundingClientRect().right})()") - 384) < 3, 'barra de abajo ocupa todo el ancho con los botones del rol (%d)' % n)
+    chk(n in (4, 5) and abs(ev("(()=>{const t=document.getElementById('mvTab').children;return t[t.length-1].getBoundingClientRect().right})()") - 374) < 3, 'barra de abajo flotante como la demo, de punta a punta con los botones del rol (%d)' % n)
     p.locator('#mvTab [data-act="mv-mas"]').tap(); p.wait_for_timeout(300)
     bx = ev("(()=>{const b=document.querySelector('#modalRoot .md').getBoundingClientRect();return [b.top,b.left,b.width,b.height]})()")
     chk(bx[0] == 0 and bx[1] == 0 and bx[2] == 390 and bx[3] == 860, '«Más» ocupa toda la pantalla')

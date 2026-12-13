@@ -140,8 +140,8 @@
     });
     if (cfg.bloques.compartir) h += '<section class="pub-s pub-share"><div><h2>' + t.compartir + '</h2><div class="row"><button type="button" class="btn" ' + a + '="pub-share">' + CM.icon('share') + t.compartir + '</button><button type="button" class="btn" ' + a + '="pub-copiar" data-v="' + esc(urlPub()) + '">' + CM.icon('copy') + t.copiado.replace('Enlace copiado', 'Copiar enlace').replace('Link copied', 'Copy link') + '</button></div></div><div class="qrbox" role="img" aria-label="QR">' + CM.qrSvg(urlPub()) + '</div></section>';
     h += '<footer class="pub-f">' + (leg.length ? '<div class="pub-leg"><b>' + t.legal + '</b>' + leg.map(function (f) { return '<p>' + esc(ph(cfg, f)) + '</p>'; }).join('') + '</div>' : '') +
-      '<p class="pub-dev">' + t.dev + ' <b>VINCULAR BUSINESS</b><br><i>Tu idea, en buenas manos.</i></p>' + CM.devBanner('te escribo desde el menú de ' + cfg.nombre) + '</footer>' +
-      (live ? '<a class="pub-wa" href="' + esc(wa) + '" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp">' + CM.icon('chat') + '</a>' : '') +
+      '<p class="pub-dev vb-devl">' + t.dev + ' <a href="https://wa.me/' + CM.DEV.wa + '?text=' + encodeURIComponent('Hola VINCULAR BUSINESS, te escribo desde el menú de ' + cfg.nombre) + '" target="_blank" rel="noopener noreferrer"><b>VINCULAR</b> <b class="vb-or">BUSINESS</b></a></p></footer>' +
+      (live ? '<a class="pub-wa wa-boton" href="' + esc(wa) + '" target="_blank" rel="noopener noreferrer" aria-label="Escribinos por WhatsApp"><svg viewBox="0 0 32 32" aria-hidden="true" fill="currentColor"><path d="M16 3C8.8 3 3 8.7 3 15.8c0 2.3.6 4.5 1.8 6.4L3 29l7-1.8c1.8 1 3.9 1.5 6 1.5 7.2 0 13-5.7 13-12.8S23.2 3 16 3zm0 23.4c-1.9 0-3.8-.5-5.4-1.5l-.4-.2-4.1 1.1 1.1-4-.3-.4c-1.1-1.7-1.6-3.6-1.6-5.6C5.3 10 10.1 5.3 16 5.3S26.7 10 26.7 15.8 21.9 26.4 16 26.4zm5.9-7.9c-.3-.2-1.9-.9-2.2-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7.1a8.7 8.7 0 0 1-4.3-3.7c-.3-.6.3-.5.9-1.7.1-.2 0-.4 0-.6l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4s-1.2 1.1-1.2 2.7 1.2 3.2 1.4 3.4 2.4 3.6 5.8 5c2.1.9 3 1 4 .8.6-.1 1.9-.8 2.2-1.5s.3-1.4.2-1.5-.3-.2-.5-.3z"/></svg><span>WhatsApp</span></a>' : '') +
       (ids.length && live ? '<button type="button" class="pub-bar" ' + a + '="pub-ir" data-v="consulta">' + t.mi + ' (' + ids.reduce(function (s, k) { return s + CM.pub.cart[k]; }, 0) + ')</button>' : '') +
       (cfg.bloques.volver && live ? '<button type="button" class="pub-up" id="pubUp" data-act="pub-up" aria-label="' + t.arriba + '" hidden>' + CM.icon('up') + '</button>' : '') + '</div>';
     return h;
@@ -156,7 +156,7 @@
       fl('Clave', '<span class="pwrow"><input class="in" type="password" name="clave" autocomplete="current-password"><button type="button" class="btn sm" data-act="ver-clave" aria-pressed="false">Mostrar</button></span>') +
       '<p class="err" role="alert" data-err></p><button class="btn pri" type="submit">Ingresar</button><div class="row" style="justify-content:space-between"><button type="button" class="btn sm" data-act="olvide">Olvidé mi contraseña</button><a class="btn sm" href="#/m">Volver al menú</a></div></form>' +
       '<div class="note warn" style="margin-top:14px">Sistema sin conexión a la nube configurada (modo local de desarrollo). Completá <code>js/config.js</code> para ingresar.</div>' +
-      '<p class="hint" style="margin-top:12px">Desarrollado por <b>VINCULAR BUSINESS</b> · <i>Tu idea, en buenas manos.</i></p>' + CM.devBanner('te escribo desde el sistema de ' + cfg.nombre) + '</div></div>';
+      '<p class="hint vb-devl" style="margin-top:12px">Desarrollado por <b>VINCULAR</b> <b class="vb-or">BUSINESS</b></p></div></div>';
   };
   CM.forms.acceso = function (f) {
     var r = CM.login(f.elements.correo.value, f.elements.clave.value);

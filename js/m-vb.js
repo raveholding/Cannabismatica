@@ -13,8 +13,10 @@
   var esc = CM.esc;
 
   /* ---------- íconos de VB en el menú ---------- */
-  var EMO = { inicio: '📊', dispensa: '🌿', pacientes: '👥', reprocann: '🛡️', dispensaciones: '🧾', solicitudes: '📥', aportes: '💚', caja: '💵', cultivo: '🌱', trazabilidad: '🔎', inventario: '📦',
-    personal: '👔', tareas: '🗂️', fidelizacion: '⭐', 'menu-publico': '🌐', dashboard: '📈', auditoria: '🕵️', ajustes: '⚙️', usuarios: '🔐', nube: '☁️', perifericos: '🖨️', integraciones: '🧩', importexport: '🔄' };
+  /* los mismos íconos de la demo de ONG de Vincular Business */
+  var EMO = { inicio: '📊', dispensa: '🌿', pacientes: '👥', reprocann: '🛡️', dispensaciones: '🧾', solicitudes: '📥', aportes: '💚', caja: '💵', 'cajas-tr': '🔁', cierre: '🔒', 'cajas-cerradas': '🗄️', cultivo: '🌱', trazabilidad: '📦', inventario: '🗃️',
+    personal: '👔', tareas: '🗂️', fidelizacion: '⭐', 'menu-publico': '🌐', dashboard: '📈', auditoria: '🕵️', ajustes: '⚙️', usuarios: '🔐', nube: '☁️', perifericos: '🖨️', integraciones: '🔗', importexport: '🔄', modulos: '🧩' };
+  CM.VB_EMO = EMO;
   function iconos() {
     d.querySelectorAll('#nav a[href^="#/"]').forEach(function (a) {
       var k = a.getAttribute('href').slice(2), e = EMO[k];
@@ -190,7 +192,6 @@
     CM.NAV.splice(ia >= 0 ? ia + 1 : CM.NAV.length, 0, ['modulos', 'Módulos', 'gear', 'ajustes']);
   }
   if (CM.TITULOS) CM.TITULOS.modulos = 'Módulos';
-  EMO.modulos = '🎛️';
   CM.VIEWS.modulos = function () {
     var vistos = {}, mods = [], PROT = ['inicio', 'ajustes', 'usuarios', 'auditoria'];
     (CM.NAV || []).forEach(function (n) {
@@ -218,9 +219,11 @@
     var side = d.querySelector('aside.side'); if (!side || d.body.classList.contains('pub')) return;
     var u = usuario(), box = d.getElementById('vbUser');
     if (!u.nombre) { if (box) box.hidden = true; return; }
-    var html = '<div class="vb-uc"><span class="vb-av">' + esc(iniciales(u.nombre)) + '</span><span class="vb-un"><b>' + esc(u.nombre) + '</b><small>' + esc(u.rol) + '</small></span><button type="button" class="vb-ub" data-act="vb-salir" title="Salir o cambiar de usuario" aria-label="Salir o cambiar de usuario">⇄</button></div>' +
-      '<div class="vb-dev"><span>Desarrollado por<br><b>Vincular Business</b></span><a href="https://wa.me/' + ((CM.DEV && CM.DEV.wa) || '5493874484132') + '?text=' + encodeURIComponent('Hola Vincular Business, consulto por el sistema de la fundación.') + '" target="_blank" rel="noopener noreferrer" title="Soporte por WhatsApp" aria-label="Soporte por WhatsApp">💬</a></div>';
-    if (!box) { box = d.createElement('div'); box.id = 'vbUser'; side.appendChild(box); }
+    /* pie del menú como Vincular Business (AlmacenRAVE): siempre visible abajo */
+    var wa = 'https://wa.me/' + ((CM.DEV && CM.DEV.wa) || '5493874484132') + '?text=' + encodeURIComponent('Hola Vincular Business, consulto por el sistema de la fundación.');
+    var html = '<div class="bp-user"><span class="bp-av" aria-hidden="true">' + esc(String(u.nombre).trim().charAt(0).toUpperCase()) + '</span><span class="bp-nm"><b>' + esc(u.nombre) + '</b><span>' + esc(u.rol) + '</span></span><button type="button" class="bp-out" data-act="vb-salir" aria-label="Cerrar sesión" title="Cerrar sesión">🚪</button></div>' +
+      '<div class="bp-dev"><span>Desarrollado por <b>Vincular Business</b></span><span class="bp-ls"><a class="wa" href="' + wa + '" target="_blank" rel="noopener noreferrer" aria-label="Escribir por WhatsApp" title="WhatsApp"><svg viewBox="0 0 32 32" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M16 3C8.8 3 3 8.7 3 15.8c0 2.3.6 4.5 1.8 6.4L3 29l7-1.8c1.8 1 3.9 1.5 6 1.5 7.2 0 13-5.7 13-12.8S23.2 3 16 3zm0 23.4c-1.9 0-3.8-.5-5.4-1.5l-.4-.2-4.1 1.1 1.1-4-.3-.4c-1.1-1.7-1.6-3.6-1.6-5.6C5.3 10 10.1 5.3 16 5.3S26.7 10 26.7 15.8 21.9 26.4 16 26.4zm5.9-7.9c-.3-.2-1.9-.9-2.2-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7.1a8.7 8.7 0 0 1-4.3-3.7c-.3-.6.3-.5.9-1.7.1-.2 0-.4 0-.6l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4s-1.2 1.1-1.2 2.7 1.2 3.2 1.4 3.4 2.4 3.6 5.8 5c2.1.9 3 1 4 .8.6-.1 1.9-.8 2.2-1.5s.3-1.4.2-1.5-.3-.2-.5-.3z"/></svg></a><a href="https://raveholding.github.io/PortalSVB/" target="_blank" rel="noopener noreferrer">Mi portal</a></span></div>';
+    if (!box) { box = d.createElement('div'); box.id = 'vbUser'; box.className = 'bp-foot'; side.appendChild(box); }
     box.hidden = false; if (box._h !== html) { box._h = html; box.innerHTML = html; }
     var top = d.querySelector('header.top');
     if (top && !d.getElementById('vbTop')) { var t = d.createElement('div'); t.id = 'vbTop'; var lg = top.querySelector('.logo-m'); top.insertBefore(t, lg ? lg.nextSibling : top.firstChild); }
@@ -231,6 +234,9 @@
     if (top && uc && !d.getElementById('vbPub')) {
       var m = d.createElement('a'); m.id = 'vbPub'; m.className = 'vb-tb'; m.href = '#/m'; m.target = '_blank'; m.rel = 'noopener'; m.title = 'Ver el menú público'; m.setAttribute('aria-label', 'Ver el menú público'); m.textContent = '↗'; top.insertBefore(m, uc);
     }
+    if (top && !d.getElementById('vbMenu')) { var mb = d.createElement('button'); mb.type = 'button'; mb.id = 'vbMenu'; mb.className = 'vb-tb'; mb.setAttribute('data-act', 'mv-mas'); mb.setAttribute('aria-label', 'Menú'); mb.textContent = '☰'; top.insertBefore(mb, top.firstChild); }
+    /* barra de arriba en el orden de la demo de ONG: buscar · nube · huella · avisos · menú público · tema */
+    if (top && !top._vbOrd && d.getElementById('btnTema')) { top._vbOrd = 1; ['.ux-k', '#syncChip', '#btnHuella', '#uxBell', '#uxAvisos', '#vbPub', '#btnTema'].forEach(function (q) { var e = top.querySelector(q); if (e) top.appendChild(e); }); }
   }
   CM.acts['vb-salir'] = function () {
     if (CM.acts.salir) return CM.acts.salir();
@@ -339,6 +345,42 @@
     '.vb-k small{color:var(--mu);font-weight:600}.vb-k b{font-size:1.7rem;letter-spacing:-.02em;color:var(--ac)}.vb-k span{font-size:12.5px;color:var(--mu)}a.vb-k:hover{border-color:var(--ac)}';
   d.head.appendChild(css);
 
+
+  /* ---------- diseño de la demo de ONG de Vincular Business: barra de arriba, barra de abajo y pie del menú (2026-12-13) ---------- */
+  (function () {
+    if (d.getElementById('vb-ong')) return;
+    var st = d.createElement('style'); st.id = 'vb-ong'; st.textContent =
+    /* pie del menú como AlmacenRAVE: siempre visible abajo */
+    '.side .foot{display:none!important}.side #nav{flex:1 1 auto;min-height:0;overflow-y:auto}' +
+    '.bp-foot{position:sticky;bottom:0;margin-top:auto;padding:12px 0 2px;background:inherit;border-top:1px solid var(--bd);display:flex;flex-direction:column;gap:9px;z-index:2}' +
+    '.bp-user{display:flex;align-items:center;gap:9px;padding:7px;border-radius:12px;background:var(--s2)}' +
+    '.bp-av{width:34px;height:34px;border-radius:50%;background:var(--ac);color:var(--ac-ink);font-weight:800;display:flex;align-items:center;justify-content:center;flex:none}html[data-tema="claro"] .bp-av{color:#fff}' +
+    '.bp-nm{flex:1;min-width:0;line-height:1.25}.bp-nm b{display:block;font-weight:700;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bp-nm span{font-size:12px;color:var(--mu);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '.bp-out{all:unset;box-sizing:border-box;width:34px;height:34px;border-radius:10px;border:1px solid var(--bd);cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;flex:none}.bp-out:hover{background:var(--s1)}' +
+    '.bp-dev{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px;color:var(--mu);padding:0 2px}.bp-dev>span:first-child{flex:1;min-width:0;line-height:1.3}.bp-dev b{color:var(--tx);font-weight:700}' +
+    '.bp-ls{display:flex;gap:5px}.side .bp-dev a{height:28px;border:1px solid var(--bd);border-radius:8px;display:inline-flex;align-items:center;justify-content:center;padding:0 9px;color:var(--tx)!important;font-weight:650;font-size:11.5px;text-decoration:none;white-space:nowrap;opacity:1}.side .bp-dev a.wa{color:#1faa55!important;width:28px;padding:0}html[data-tema="oscuro"] .side .bp-dev a.wa{color:#4cd48a!important}' +
+    /* barra de arriba con fichas como la demo: buscar · avisos · menú público · tema */
+    'header.top .search{display:none!important}#syncChip[hidden],#userChip[hidden]{display:none!important}header.top .logo-m{display:none!important}' +
+    'header.top .ux-k,header.top .ux-bell,header.top .ux-tema,header.top #btnHuella,.vb-tb{height:36px;min-height:36px;border-radius:999px;border:1px solid var(--bd);background:var(--s1);color:var(--tx);font-size:13px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 12px;text-decoration:none;box-shadow:none}' +
+    'header.top .ux-bell,header.top .ux-tema,.vb-tb{width:40px;padding:0}header.top .ux-k kbd{font-size:11px}' +
+    '#vbMenu{display:none;font-size:17px;cursor:pointer}@media (min-width:900px){header.top .ux-k span,header.top .ux-k kbd{display:inline!important}}' +
+    '@media (max-width:640px){.vb-hoy .vb-hg{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px}.vb-hoy .vb-k{padding:12px}.vb-hoy .vb-k b{font-size:1.35rem}}' +
+    '@media (max-width:899px){#vbMenu{display:inline-flex}#vbTop{display:flex!important;flex:1;min-width:0;margin:0}#vbTop b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#vbTop .vb-badge{display:none}' +
+    'body.mv-on header.top .ux-k{display:inline-flex!important;width:40px;padding:0}body.mv-on header.top .ux-k span,body.mv-on header.top .ux-k kbd{display:none}body.mv-on header.top #btnTema{display:inline-flex!important}#vbPub{display:none!important}body.mv-on header.top .grow{display:none}}' +
+    /* barra de abajo flotante y oscura como la demo */
+    'body.mv-on #mvTab{left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));border-radius:20px;background:#141317;border:0;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.25)}' +
+    'body.mv-on #mvTab .mv-t{color:#c9c6d3;font-size:11px;font-weight:700;min-height:50px;gap:2px}body.mv-on #mvTab .mv-em{font-size:19px;line-height:1.1}' +
+    'body.mv-on #mvTab .mv-t[aria-current="page"]{color:#fff;background:rgba(255,255,255,.1)}body.mv-on #mvTab .mv-t[href="#/dispensa"]{color:var(--ac-ink);background:var(--ac)}html[data-tema="claro"] body.mv-on #mvTab .mv-t[href="#/dispensa"]{color:#fff}' +
+    'body.mv-on #sideCta{bottom:calc(86px + env(safe-area-inset-bottom))!important}body.mv-on .content{padding-bottom:100px}' +
+    /* «Más» con los mismos íconos */
+    /* sitio público: todo el ancho como la web de VB y botón de WhatsApp como el de VB */
+    '.pubpage{max-width:1560px!important;padding-left:clamp(16px,4vw,56px)!important;padding-right:clamp(16px,4vw,56px)!important}' +
+    '.pub-wa.wa-boton{position:fixed;right:20px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:70;display:inline-flex;align-items:center;gap:10px;width:auto;height:58px;padding:0 22px 0 18px;border-radius:999px;background:#25D366;color:#fff;font-weight:800;font-size:15.5px;text-decoration:none;box-shadow:0 10px 28px rgba(0,0,0,.28);transition:transform .2s}' +
+    '.pub-wa.wa-boton:hover{transform:translateY(-2px)}.pub-wa.wa-boton svg{width:28px;height:28px}@media(max-width:640px){.pub-wa.wa-boton{width:58px;padding:0;justify-content:center}.pub-wa.wa-boton span{display:none}}' +
+    '.vb-devl{text-align:center;letter-spacing:.2px}.vb-devl a{color:inherit;text-decoration:none}.vb-or{color:#ff7a00}' +
+    '.mv-i[data-vb-em] svg{display:none}.mv-i[data-vb-em]::before{content:attr(data-vb-em);font-size:24px;line-height:1}';
+    d.head.appendChild(st);
+  })();
   /* ---------- enganche ---------- */
   engancharInicio(); engancharSol(); engancharPersonal();
   CM.afterRender = (function (prev) { return function (r) { if (prev) prev(r); try { engancharInicio(); engancharSol(); engancharPersonal(); iconos(); lateral(); } catch (e) { /* nada */ } }; })(CM.afterRender);

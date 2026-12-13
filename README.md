@@ -7,6 +7,10 @@ Sitio: https://raveholding.github.io/Cannabismatica/
 
 ## Novedades (2026-12-13)
 
+- Diseño igual a la demo de ONG de Vincular Business: mismos íconos en todo el menú, barra de arriba con fichas (buscar Ctrl K, avisos, menú público y tema; en el celular ☰, buscar, avisos y tema), barra de abajo flotante (Dispensa · REPROCANN · Pacientes · Historia · Más) y pie del menú como AlmacenRAVE (usuario con «Cerrar sesión» y «Desarrollado por Vincular Business» con WhatsApp y Mi portal), siempre visible.
+- Menú público a todo el ancho, botón de WhatsApp como el de la web de VB y una sola línea «Desarrollado por VINCULAR BUSINESS» (sin el cartel del desarrollador).
+
+
 - Pantalla **Módulos** (Sistema → Módulos): prender y apagar cada módulo con interruptores, como en Vincular Business. No borra datos.
 - Barra lateral y de arriba con el diseño VB: tarjeta del usuario abajo (iniciales, nombre, rol y salir), «Desarrollado por Vincular Business», nombre de la fundación arriba y acceso al menú público.
 - **Fichaje del equipo con huella** (Personal y fichaje → Terminal): registrar la huella de cada empleado con su consentimiento y «Fichar con huella». El agente se instala una sola vez y arranca solo con Windows.

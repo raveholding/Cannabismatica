@@ -31,8 +31,8 @@
   function linkDe(k) { return d.querySelector('#nav a[href="#/' + k + '"]'); }
   function tabHtml(a, k) {
     var badge = a.querySelector('.nav-badge');
-    return '<a href="#/' + k + '" class="mv-t"' + (a.getAttribute('aria-current') ? ' aria-current="page"' : '') + '>' + (a.querySelector('svg') ? a.querySelector('svg').outerHTML : '') +
-      '<span>' + CM.esc(k === 'caja' ? 'Caja' : k === 'solicitudes' ? 'Historia clínica' : k === 'reprocann' ? 'REPROCANN' : (a.textContent || '').replace(/\d+\s*pendientes?$/, '').trim().split(' (')[0]) + '</span>' + (badge ? '<b class="mv-b">' + CM.esc(badge.textContent) + '</b>' : '') + '</a>';
+    return '<a href="#/' + k + '" class="mv-t"' + (a.getAttribute('aria-current') ? ' aria-current="page"' : '') + '>' + (a.getAttribute('data-vb-em') ? '<span class="mv-em" aria-hidden="true">' + CM.esc(a.getAttribute('data-vb-em')) + '</span>' : (a.querySelector('svg') ? a.querySelector('svg').outerHTML : '')) +
+      '<span>' + CM.esc(k === 'caja' ? 'Caja' : k === 'solicitudes' ? 'Historia' : k === 'reprocann' ? 'REPROCANN' : (a.textContent || '').replace(/\d+\s*pendientes?$/, '').trim().split(' (')[0]) + '</span>' + (badge ? '<b class="mv-b">' + CM.esc(badge.textContent) + '</b>' : '') + '</a>';
   }
   function barra() {
     var bar = d.getElementById('mvTab');
@@ -41,7 +41,7 @@
     var nFij = 0; FIJOS.forEach(function (op) { if (nFij >= 4) return; for (var i = 0; i < op.length; i++) { var a = linkDe(op[i]); if (a) { html += tabHtml(a, op[i]); usados[op[i]] = 1; nFij++; return; } } });
     var cur = d.querySelector('#nav a[aria-current="page"]'), enMas = cur && !usados[(cur.getAttribute('href') || '').slice(2)];
     var pend = Array.prototype.reduce.call(d.querySelectorAll('#nav a .nav-badge'), function (s, b) { var a = b.closest('a'); return s + (a && usados[(a.getAttribute('href') || '').slice(2)] ? 0 : (+b.textContent || 0)); }, 0);
-    html += '<button type="button" class="mv-t" data-act="mv-mas" aria-haspopup="dialog"' + (enMas ? ' aria-current="page"' : '') + '>' + '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>' + '<span>Más</span>' + (pend ? '<b class="mv-b">' + pend + '</b>' : '') + '</button>';
+    html += '<button type="button" class="mv-t" data-act="mv-mas" aria-haspopup="dialog"' + (enMas ? ' aria-current="page"' : '') + '>' + '<span class="mv-em" aria-hidden="true">☰</span>' + '<span>Más</span>' + (pend ? '<b class="mv-b">' + pend + '</b>' : '') + '</button>';
     if (!bar) { bar = d.createElement('nav'); bar.id = 'mvTab'; bar.setAttribute('aria-label', 'Menú principal'); d.body.appendChild(bar); }
     if (bar._h !== html) { bar._h = html; bar.innerHTML = html; bar.style.setProperty('--mv-n', String(bar.children.length)); } /* sólo si cambió (evita repintar sin fin); columnas según los botones que ve ese rol */
     d.body.classList.add('mv-on');
