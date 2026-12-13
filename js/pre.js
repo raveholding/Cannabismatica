@@ -29,7 +29,7 @@
   if (!C.url || !C.key || !g.fetch) return;
   try {
     g.CM_PRE_MENU = g.fetch(String(C.url).replace(/\/+$/, '') + '/rest/v1/rpc/pub_menu_obtener', {
-      method: 'POST', headers: { apikey: C.key, 'Content-Type': 'application/json' }, body: '{}', cache: 'no-store'
+      method: 'POST', headers: Object.assign({ apikey: C.key, 'Content-Type': 'application/json' }, C.schema ? { 'Accept-Profile': C.schema, 'Content-Profile': C.schema } : {}), body: '{}', cache: 'no-store'
     }).then(function (r) {
       if (!r.ok) throw new Error('http_' + r.status);
       return r.text().then(function (t) { return t ? JSON.parse(t) : null; });
