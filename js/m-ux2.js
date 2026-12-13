@@ -2,7 +2,7 @@
    · Menú lateral por secciones plegables (Gestión · Comunidad · Sistema). Se recuerda en cada equipo; la sección de la
      pantalla abierta se abre sola al entrar (y se puede plegar igual, sin avisos). Con la sección cerrada, el título muestra la suma de sus avisos.
    · Números de aviso en cada entrada del menú (REPROCANN, stock, caja, pedidos de RR. HH., solicitudes del menú).
-   · Botón principal «Registrar dispensación» [F1] arriba del menú (y flotante en el celular), sólo si el rol puede dispensar.
+   · Botón principal «Dispensa» [F1] arriba del menú (y flotante en el celular): abre la pantalla Dispensa; sólo si el rol puede dispensar.
    · Campana de avisos en la barra con el total; al tocarla se abre la lista (antes eran fichas que apretaban el buscador).
    · Menú público: doble clic (o doble toque) sobre el logo abre el acceso del equipo. */
 (function (g) {
@@ -50,16 +50,22 @@
     var gn = w.querySelector('.nav-gn'); gn.hidden = ab || !(+gn.textContent);
   };
 
-  /* ---------- botón principal: Registrar dispensación [F1] ---------- */
+  /* ---------- botón principal: Dispensa [F1] ---------- */
   function puedeDispensar() { return !d.body.classList.contains('pub') && CM.can && CM.can('dispensaciones', 'oper') && (!CM.sesionOk || CM.sesionOk()); }
   function cta() {
     var side = d.querySelector('aside.side'), nav = d.getElementById('nav'), b = d.getElementById('sideCta');
     if (!puedeDispensar()) { if (b) b.remove(); return; }
     if (b || !side || !nav) return;
-    side.insertBefore(Object.assign(d.createElement('button'), { type: 'button', id: 'sideCta', className: 'side-cta', innerHTML: CM.icon('flask') + '<span>Registrar dispensación</span><kbd>F1</kbd>' }), nav);
+    side.insertBefore(Object.assign(d.createElement('button'), { type: 'button', id: 'sideCta', className: 'side-cta', innerHTML: '<span aria-hidden="true" style="font-size:18px">🌿</span><span>Dispensa</span><kbd>F1</kbd>' }), nav);
     d.getElementById('sideCta').setAttribute('data-act', 'ux-f1'); d.getElementById('sideCta').setAttribute('aria-keyshortcuts', 'F1');
   }
-  CM.acts['ux-f1'] = function () { if (!puedeDispensar()) return; CM.acts.dispensar({ getAttribute: function () { var m = /^#\/paciente\/(\d+)/.exec(g.location.hash); return m ? m[1] : ''; } }); };
+  /* «Dispensa» (F1) es la única forma de dispensar: abre la pantalla Dispensa (con el paciente, si estás en su ficha) */
+  CM.acts['ux-f1'] = function (t) {
+    if (!puedeDispensar()) return;
+    var m = /^#\/paciente\/([^/?#]+)/.exec(g.location.hash), dni = (t && t.getAttribute && t.getAttribute('data-dni')) || (m ? decodeURIComponent(m[1]) : '');
+    if (dni && CM.dispensaST) { CM.dispensaST.dni = dni; CM.dispensaST.pq = ''; }
+    if (g.location.hash === '#/dispensa') { if (CM.render) CM.render(); } else g.location.hash = '#/dispensa';
+  };
   d.addEventListener('keydown', function (e) {
     if (e.key !== 'F1' || e.ctrlKey || e.altKey || e.metaKey) return;
     if (!puedeDispensar()) return; e.preventDefault();

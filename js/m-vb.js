@@ -308,9 +308,89 @@
           (e.huella ? '<button class="btn sm" data-act="vb-emp-huella" data-id="' + esc(e.id) + '">Volver a registrar</button><button class="btn sm bad" data-act="vb-emp-quitar" data-id="' + esc(e.id) + '">Quitar</button>' : '<button class="btn sm pri" data-act="vb-emp-huella" data-id="' + esc(e.id) + '">Registrar huella</button>') + '</td></tr>';
       }).join('') + '</tbody></table></div></section>';
   }
+
+
+
+  /* ---------- códigos de barras de los lotes (como Vincular Business AlmacenRAVE): EAN-13 interno, escaneo en la Dispensa y etiqueta ---------- */
+  function eanDv(b12) { var t = 0; for (var i = 0; i < 12; i++) t += (+b12[i]) * (i % 2 ? 3 : 1); return String((10 - t % 10) % 10); }
+  function eanNuevo() { var usados = {}; (CM.db.lotes || []).forEach(function (l) { if (l.codigo) usados[l.codigo] = 1; }); for (var k = 0; k < 50; k++) { var b = '20' + String(Date.now() + k).slice(-6) + String(Math.floor(Math.random() * 1e4)).padStart(4, '0'); var c = b + eanDv(b); if (!usados[c]) return c; } return ''; }
+  CM.acts['lote-cod-gen'] = function (t) { var i = t.closest('form') && t.closest('form').elements.codigo; if (i) { i.value = eanNuevo(); i.focus(); } };
+  var EL = ['0001101', '0011001', '0010011', '0111101', '0100011', '0110001', '0101111', '0111011', '0110111', '0001011'], PAR = ['LLLLLL', 'LLGLGG', 'LLGGLG', 'LLGGGL', 'LGLLGG', 'LGGLLG', 'LGGGLL', 'LGLGLG', 'LGLGGL', 'LGGLGL'];
+  function inv(x) { return x.replace(/./g, function (c) { return c === '0' ? '1' : '0'; }); }
+  function eanBits(c) { if (!/^\d{13}$/.test(c) || eanDv(c.slice(0, 12)) !== c[12]) return null; var p = PAR[+c[0]], b = '101'; for (var i = 1; i < 7; i++) { var L = EL[+c[i]]; b += p[i - 1] === 'L' ? L : inv(L).split('').reverse().join(''); } b += '01010'; for (var j = 7; j < 13; j++) b += inv(EL[+c[j]]); return b + '101'; }
+  function eanSvg(c) { var b = eanBits(c); if (!b) return '<b>' + esc(c) + '</b>'; var x = 0, r = ''; for (var i = 0; i < b.length; i++) { if (b[i] === '1') r += '<rect x="' + (i + 9) + '" y="0" width="1" height="50"/>'; } return '<svg viewBox="0 0 113 62" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" fill="#000" role="img" aria-label="Código ' + esc(c) + '">' + r + '<text x="56.5" y="60" font-size="9" text-anchor="middle" font-family="monospace">' + esc(c) + '</text></svg>'; }
+  CM.eanSvg = eanSvg;
+  CM.acts['lote-cod-print'] = function (t) {
+    var l = CM.lote(t.getAttribute('data-id')); if (!l) return; if (!l.codigo) { l.codigo = eanNuevo(); CM.audit('Lote: código de barras', l.id + ' · ' + l.codigo); CM.save(); }
+    var n = Math.max(1, Math.min(50, +((d.getElementById('vbCodN') || {}).value) || 1)), et = '<div style="width:50mm;padding:2mm;text-align:center;font:9px Arial,sans-serif;page-break-inside:avoid;display:inline-block"><b>' + esc(l.nombre) + '</b><br>' + esc(l.id) + eanSvg(l.codigo) + '</div>';
+    CM.imprimir(new Array(n + 1).join(et)); CM.render();
+  };
+  function tarjetaCodigos() {
+    var ls = (CM.db.lotes || []).filter(function (l) { return !l.archivado && !l.baja; });
+    if (!ls.length) return '';
+    return '<section class="card" id="vbCod" style="margin-top:14px"><h2>Códigos de barras</h2><p class="hint" style="margin:4px 0 10px">Cada lote puede tener su código: se escanea en la Dispensa para agregarlo al instante. Los lotes nuevos lo cargan al crearlos (escaneado o «Generar»).</p>' +
+      '<div class="tw"><table><thead><tr><th>Lote</th><th>Preparado</th><th>Código</th><th></th></tr></thead><tbody>' + ls.map(function (l) {
+        return '<tr><td class="nw">' + esc(l.id) + '</td><td>' + esc(l.nombre) + '</td><td class="nw">' + (l.codigo ? esc(l.codigo) : '<span class="hint">Sin código</span>') + '</td><td class="nw"><button class="btn sm" data-act="lote-cod-print" data-id="' + esc(l.id) + '">🏷️ ' + (l.codigo ? 'Imprimir etiqueta' : 'Generar e imprimir') + '</button></td></tr>';
+      }).join('') + '</tbody></table></div><label class="dz-lb" for="vbCodN" style="margin-top:10px">Cantidad de etiquetas por lote</label><input id="vbCodN" class="in num" inputmode="numeric" value="1" style="max-width:120px"></section>';
+  }
+  (function () { var V = CM.VIEWS; if (!V.trazabilidad || V.trazabilidad._cod) return; var o = V.trazabilidad; V.trazabilidad = function () { var h = o.apply(this, arguments); try { return h + tarjetaCodigos(); } catch (e) { return h; } }; V.trazabilidad._cod = true; })();
+
+  /* ---------- tablas que entran bien (como Vincular Business AlmacenRAVE): códigos, fechas, montos y cantidades en una línea,
+     acciones de cada fila juntas en una sola línea, encabezado fijo al bajar y fila resaltada al pasar el mouse ---------- */
+  var NW = /^(?:[A-Z]{1,5}-[\w-]{2,}|[\d.,:/ ]{1,14}(?:h|hs|g|kg|ml|%| frascos?| unidad(?:es)?| u\.)?|\$ ?[\d.,]+|[\d.,]+ (?:frascos?|g|unidad(?:es)?|u\.)|\d{1,2}\/\d{1,2}\/\d{2,4}(?:,? \d{1,2}:\d{2}(?: ?[ap]\. ?m\.)?)?)$/;
+  function tablas() {
+    Array.prototype.forEach.call(d.querySelectorAll('#main .tw table'), function (tb) {
+      if (tb.dataset.vbt === String(tb.rows.length)) return; tb.dataset.vbt = String(tb.rows.length);
+      Array.prototype.forEach.call(tb.querySelectorAll('tbody td'), function (td) {
+        if (td.dataset.vbc) return; td.dataset.vbc = '1';
+        var kids = Array.prototype.slice.call(td.children);
+        if (kids.length === 1 && /^(DIV|SPAN)$/.test(kids[0].tagName) && kids[0].children.length > 1 && Array.prototype.every.call(kids[0].children, function (k) { return k.matches('.btn,button,a.btn'); })) { kids[0].classList.add('vb-actw'); kids = Array.prototype.slice.call(kids[0].children); td.classList.add('vb-acts'); kids.forEach(function (k) { var tx = (k.textContent || '').trim(); if (k.querySelector('svg') && tx) { if (!k.getAttribute('aria-label')) k.setAttribute('aria-label', tx); if (!k.title) k.title = tx; k.classList.add('vb-ico'); } }); return; }
+        if (kids.length >= 1 && kids.every(function (k) { return k.matches('.btn,button,a.btn'); })) { td.classList.add('vb-acts'); kids.forEach(function (k) { var tx = (k.textContent || '').trim(); if (k.querySelector('svg') && tx && kids.length > 1) { if (!k.getAttribute('aria-label')) k.setAttribute('aria-label', tx); if (!k.title) k.title = tx; k.classList.add('vb-ico'); } }); if (kids.length > 1) { var w = d.createElement('span'); w.className = 'vb-actw'; kids.forEach(function (k) { w.appendChild(k); }); td.appendChild(w); } return; }
+        var t = (td.textContent || '').trim();
+        if (t && t.length <= 26 && NW.test(t)) td.classList.add('nw');
+        else if (t.length > 40) td.classList.add('vb-lg'); else if (t.length > 12) td.classList.add('vb-md');
+      });
+    });
+  }
+  /* ---------- ticket opcional después de dispensar (térmica si está conectada; si no, impresión del navegador) ---------- */
+  CM.acts['disp-ticket'] = function (t) {
+    var ids = String(t.getAttribute('data-ids') || '').split(',').filter(Boolean);
+    var ds = ids.map(function (id) { return (CM.db.disp || []).filter(function (x) { return x.id === id; })[0]; }).filter(Boolean); if (!ds.length) return;
+    var w = CM.tkCfg && CM.tkCfg().ancho === 58 ? 32 : 42, r = new Array(w + 1).join('-'), x = ds[0];
+    var a = x.aporte ? (CM.db.aportes || []).filter(function (y) { return y.id === x.aporte; })[0] : null;
+    var pad = function (l, rr) { l = String(l); rr = String(rr); var n = w - l.length - rr.length; return n > 0 ? l + new Array(n + 1).join(' ') + rr : l + ' ' + rr; };
+    var ong = (CM.db.ong && CM.db.ong.nombre) || 'Fundación';
+    var lin = [ong.toUpperCase(), (CM.db.ong && CM.db.ong.cuit ? 'CUIT ' + CM.db.ong.cuit : ''), r, 'DISPENSA ' + ids.join(' · '), new Date().toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }), 'Legajo ' + (CM.legDe ? CM.legDe(x.dni) : ''), r];
+    ds.forEach(function (y) { lin.push(y.nombre); lin.push(pad('  ' + CM.fmtNum(y.cant) + ' ' + (y.unidad === 'g' ? 'g' : y.unidad === 'frasco' ? 'frasco(s)' : 'u.'), 'Lote ' + (y.lote || ''))); });
+    if (x.indic) { lin.push(r); lin.push('Indicación: ' + x.indic); }
+    lin.push(r); lin.push(a ? pad('Donación voluntaria', CM.fmtMoney(a.cent)) : 'Sin donación');
+    if (a && CM.medioTxt) lin.push('Medio: ' + CM.medioTxt(a));
+    lin.push(r); lin.push('Uso medicinal · Ley 27.350'); lin.push('Gracias');
+    CM.audit('Ticket de dispensa', ids.join(', ')); CM.save();
+    return CM.ticketImprimir ? CM.ticketImprimir('Ticket de dispensa', lin.filter(function (q) { return q !== ''; }).join('\n')) : CM.imprimir('<pre>' + esc(lin.join('\n')) + '</pre>');
+  };
+  /* ---------- el equipo son los usuarios: cada usuario creado (con su correo) es un empleado con su legajo ---------- */
+  CM.usuariosAEmpleados = function () {
+    var us = (CM.db.users || []).filter(function (u) { return u && u.activo !== false && (u.nombre || u.correo); });
+    if (!us.length || !(CM.can && CM.can('personal', 'oper'))) return 0;
+    CM.db.staff = CM.db.staff || []; var n = 0;
+    us.forEach(function (u) {
+      var co = String(u.correo || '').toLowerCase().trim();
+      var e = CM.db.staff.filter(function (x) { return (x.usuario && x.usuario === u.id) || (co && String(x.correo || '').toLowerCase().trim() === co) || (!co && CM.norm(x.nombre || '') === CM.norm(u.nombre || '')); })[0];
+      if (e) { if (!e.usuario && u.id) { e.usuario = u.id; n++; } if (co && !e.correo) { e.correo = u.correo; n++; } return; }
+      CM.db.staff.push({ id: CM.idRand('E'), nombre: u.nombre || co, correo: u.correo || '', usuario: u.id || '', cargo: (CM.ROLES && CM.ROLES[u.rol]) || '', area: '', dni: '', tel: '', activo: true, alta: CM.hoy(), datosPendientes: true });
+      CM.audit('Personal: alta desde usuarios', (u.nombre || co) + (co ? ' · ' + co : '')); n++;
+    });
+    if (n) CM.save();
+    return n;
+  };
+  function avisoEquipo() {
+    var pend = (CM.db.staff || []).filter(function (e) { return e.activo !== false && e.datosPendientes && !e.dni; }).length;
+    return '<div class="note info vb-eq" style="margin-bottom:14px">👥 <b>El equipo son los usuarios del sistema.</b> Cada usuario creado en «Usuarios y permisos» ya tiene su legajo acá' + (pend ? ': <b>' + pend + '</b> con datos por completar (DNI, teléfono, cargo y horario). Cada persona puede completarlos desde «Mi portal».' : '.') + '</div>';
+  }
   function engancharPersonal() {
     var V = CM.VIEWS; if (!V.personal || V.personal._vb) return;
-    var o = V.personal; V.personal = function () { var h = o.apply(this, arguments); try { var k = h.indexOf('<div class="grid g2"><section class="card"><h2>Fichar entrada o salida'); return k < 0 ? h : h.slice(0, k) + tarjetaHuellaEquipo() + h.slice(k); } catch (e) { return h; } }; V.personal._vb = true;
+    var o = V.personal; V.personal = function () { try { CM.usuariosAEmpleados(); var N = CM.nube; if (N && N._i && N._i.rpc && N.ses && !CM.vbUsT && CM.can('personal', 'oper')) { CM.vbUsT = Date.now(); N._i.rpc('usuarios_listar', {}).then(function (l) { if (!l || !l.length) return; CM.db.users = l.map(function (u) { return { id: u.id, nombre: u.nombre, correo: u.correo, rol: u.rol, activo: u.activo, cambiar: u.cambiar }; }); if (CM.usuariosAEmpleados()) CM.render(); }, function () { /* sin permiso: queda como está */ }); } } catch (e0) { /* nada */ } var h = o.apply(this, arguments); try { var ia = h.indexOf('<div class="tabs'); if (ia > 0 && h.indexOf('vb-eq') < 0) h = h.slice(0, ia) + avisoEquipo() + h.slice(ia); var k = h.indexOf('<div class="grid g2"><section class="card"><h2>Fichar entrada o salida'); return k < 0 ? h : h.slice(0, k) + tarjetaHuellaEquipo() + h.slice(k); } catch (e) { return h; } }; V.personal._vb = true;
   }
 
   /* ---------- estilos ---------- */
@@ -378,11 +458,15 @@
     '.pub-wa.wa-boton{position:fixed;right:20px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:70;display:inline-flex;align-items:center;gap:10px;width:auto;height:58px;padding:0 22px 0 18px;border-radius:999px;background:#25D366;color:#fff;font-weight:800;font-size:15.5px;text-decoration:none;box-shadow:0 10px 28px rgba(0,0,0,.28);transition:transform .2s}' +
     '.pub-wa.wa-boton:hover{transform:translateY(-2px)}.pub-wa.wa-boton svg{width:28px;height:28px}@media(max-width:640px){.pub-wa.wa-boton{width:58px;padding:0;justify-content:center}.pub-wa.wa-boton span{display:none}}' +
     '.vb-devl{text-align:center;letter-spacing:.2px}.vb-devl a{color:inherit;text-decoration:none}.vb-or{color:#ff7a00}' +
+    /* tablas */
+    '@media (min-width:900px){#main td.nw,#main th{white-space:nowrap}#main td.vb-lg{min-width:180px}#main td.vb-md{min-width:108px}#main .vb-acts .btn.vb-ico{font-size:0;gap:0;padding:0;width:38px;min-width:38px;justify-content:center}#main .vb-acts .btn.vb-ico svg{width:17px;height:17px;margin:0}#main td.vb-acts{white-space:nowrap;text-align:right}#main .vb-actw{display:inline-flex;align-items:center;gap:6px;flex-wrap:nowrap}' +
+    '#main .tw table tbody tr{transition:background .1s}#main .tw table tbody tr:hover{background:color-mix(in srgb,var(--ac) 6%,transparent)}' +
+    '#main .tw{max-height:none}#main .tw thead th{position:sticky;top:0;z-index:1}#main .tw table{font-size:13.5px}#main .tw th{font-size:11px;letter-spacing:.3px;padding:9px 10px}#main .tw td{padding:9px 10px}#main td .btn.sm{min-height:36px}}' +
     '.mv-i[data-vb-em] svg{display:none}.mv-i[data-vb-em]::before{content:attr(data-vb-em);font-size:24px;line-height:1}';
     d.head.appendChild(st);
   })();
   /* ---------- enganche ---------- */
   engancharInicio(); engancharSol(); engancharPersonal();
-  CM.afterRender = (function (prev) { return function (r) { if (prev) prev(r); try { engancharInicio(); engancharSol(); engancharPersonal(); iconos(); lateral(); } catch (e) { /* nada */ } }; })(CM.afterRender);
-  var raf = 0; new MutationObserver(function () { if (raf) return; raf = requestAnimationFrame(function () { raf = 0; try { iconos(); lateral(); } catch (e) { /* nada */ } }); }).observe(d.body, { childList: true, subtree: true });
+  CM.afterRender = (function (prev) { return function (r) { if (prev) prev(r); try { engancharInicio(); engancharSol(); engancharPersonal(); iconos(); lateral(); tablas(); } catch (e) { /* nada */ } }; })(CM.afterRender);
+  var raf = 0; new MutationObserver(function () { if (raf) return; raf = requestAnimationFrame(function () { raf = 0; try { iconos(); lateral(); tablas(); } catch (e) { /* nada */ } }); }).observe(d.body, { childList: true, subtree: true });
 })(window);

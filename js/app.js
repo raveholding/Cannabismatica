@@ -297,7 +297,7 @@
       '<div class="row" style="margin-top:6px"><span class="pill p-info">' + esc(CM.docCorto(p)) + '</span><span class="pill p-mu">Legajo ' + esc(p.leg || '—') + '</span>' + (p.revisar ? '<span class="pill p-warn">Solicitud web: verificar datos</span>' : '') + (p.posibleDup ? '<span class="pill p-bad">Posible duplicado: revisar</span>' : '') + repPill(e) +
       (p.historiaCompleta ? '<span class="pill p-ok">Historia completa</span>' : '<span class="pill p-warn">Historia pendiente</span>') +
       (pend ? '<span class="pill p-info">Seguimiento pendiente</span>' : '') + '</div></div></div>' +
-      '<div class="row" style="margin-top:16px"><button class="btn pri" data-act="dispensar" data-dni="' + esc(dni) + '">' + CM.icon('flask') + 'Registrar dispensación</button>' +
+      '<div class="row" style="margin-top:16px"><button class="btn pri" data-act="ux-f1" data-dni="' + esc(dni) + '">🌿 Dispensar (F1)</button>' +
       '<button class="btn" data-act="aporte" data-dni="' + esc(dni) + '">' + CM.icon('heart') + 'Registrar donación voluntaria</button>' +
       '<button class="btn" data-act="seguimiento" data-dni="' + esc(dni) + '">' + CM.icon('clip') + 'Seguimiento médico</button>' +
       '<button class="btn" data-act="historia" data-dni="' + esc(dni) + '">' + CM.icon('doc') + (p.historiaCompleta ? 'Editar historia clínica' : 'Completar historia clínica') + '</button></div></section>';
@@ -428,7 +428,7 @@
     var ml = Object.keys(meses).sort().reverse();
     var flt = ($('#dsFlt') && $('#dsFlt').value) || '', usr = ($('#dsUsr') && $('#dsUsr').value) || '', usrs = {}; db.disp.forEach(function (d) { if (d.user) usrs[d.user] = 1; });
     var arr = db.disp.filter(function (d) { return (mes === 'todos' || d.fecha.slice(0, 7) === mes) && (!flt || d.prod === flt) && (!usr || d.user === usr); }).sort(function (a, b) { return b.ts.localeCompare(a.ts); });
-    return '<div class="page-h"><div><h1>Dispensaciones</h1><p>Entrega de preparados a pacientes. Cada entrega descuenta el lote y queda en la trazabilidad.</p></div><button class="btn pri" data-act="dispensar" data-dni="">' + CM.icon('plus') + 'Nueva dispensación</button></div>' +
+    return '<div class="page-h"><div><h1>Dispensaciones</h1><p>Entrega de preparados a pacientes. Cada entrega descuenta el lote y queda en la trazabilidad.</p></div><button class="btn pri" data-act="ux-f1" data-dni="">🌿 Dispensa (F1)</button></div>' +
       '<section class="card"><div class="row" style="margin-bottom:12px"><label class="sr" for="dsMes">Mes</label><select id="dsMes" class="in" style="max-width:200px">' + opt('todos', 'Todos los meses', mes === 'todos') + ml.map(function (m) { return opt(m, m.slice(5) + '/' + m.slice(0, 4), m === mes); }).join('') + '</select>' +
       '<label class="sr" for="dsFlt">Tipo de preparado</label><select id="dsFlt" class="in" style="max-width:260px">' + opt('', 'Todos los preparados', !flt) + Object.keys(CM.PRODUCTOS).map(function (k) { return opt(k, CM.PRODUCTOS[k].n, flt === k); }).join('') + '</select>' +
       '<label class="sr" for="dsUsr">Usuario</label><select id="dsUsr" class="in" style="max-width:240px">' + opt('', 'Todos los usuarios', !usr) + Object.keys(usrs).sort().map(function (k) { return opt(k, k, usr === k); }).join('') + '</select></div>' +
@@ -842,7 +842,7 @@
   function modalDispensar(dni) {
     var p = dni ? CM.paciente(dni) : null;
     CM.modal.open({
-      title: 'Registrar dispensación', wide: true,
+      title: 'Confirmar dispensa', wide: true,
       body: '<form id="fDS" data-form="dispensar" class="f" autocomplete="off" novalidate>' +
         (p ? '<input type="hidden" name="dni" value="' + esc(dni) + '"><div class="card flat"><b>' + esc(p.nombre) + '</b> · ' + esc(CM.idTxt(p)) + ' ' + repPill(CM.estadoRep(p.reprocann)) + '</div>' :
           fl('Paciente * (nombre, legajo, DNI, CUIT o CUIL)', '<input class="in" id="dsDni" name="dni" autocomplete="off" placeholder="Escribí nombre, legajo o documento"><span id="dsPac" class="hint" aria-live="polite"></span>')) +
@@ -944,7 +944,7 @@
         '<b>' + esc(d.id) + '</b> · ' + esc(nombreCorto(nombreDe(d.dni))) + ' · ' + esc(d.nombre) + ' · ' + esc(cantTxt(d.cant, d.unidad)) + '. El stock del lote ya se descontó.') + '</div>' +
         (a ? '<div class="note info">Donación ' + esc(a.id) + ': <b>' + esc(CM.fmtMoney(a.cent)) + '</b> · ' + esc(CM.medioTxt(a)) + (CM.aporteDetalle(a) ? '<br><small>' + esc(CM.aporteDetalle(a)) + '</small>' : '') + '</div>' + (a.cambio > 0 ? '<div class="note warn cambio-ok" role="status"><b>Entregá ' + esc(CM.fmtMoney(a.cambio)) + ' de cambio en efectivo.</b> Queda registrado en la caja como «Cambio entregado».</div>' : '') : '') +
         (comp ? '<div class="note info">Se emitió la Factura C simulada ' + esc(comp.pv + '-' + comp.nro) + '.</div>' : '') +
-        '<div class="row">' + ds.map(function (x) { return '<button class="btn' + (x === d ? ' pri' : '') + '" data-act="etiqueta" data-id="' + esc(x.id) + '">' + CM.icon('qr') + (ds.length > 1 ? 'Etiqueta ' + esc(x.nombre) : 'Imprimir etiqueta con QR') + '</button>'; }).join('') + (comp ? '<button class="btn" data-act="ver-comp" data-id="' + esc(comp.id) + '">' + CM.icon('doc') + 'Ver Factura C</button>' : '') + '<a class="btn" href="#/paciente/' + esc(d.dni) + '" data-act="modal-close">Ir a la ficha</a></div>',
+        '<div class="row">' + ds.map(function (x) { return '<button class="btn' + (x === d ? ' pri' : '') + '" data-act="etiqueta" data-id="' + esc(x.id) + '">' + CM.icon('qr') + (ds.length > 1 ? 'Etiqueta ' + esc(x.nombre) : 'Imprimir etiqueta con QR') + '</button>'; }).join('') + '<button class="btn" data-act="disp-ticket" data-ids="' + esc(ids.join(',')) + '">🧾 Imprimir ticket (opcional)</button>' + (comp ? '<button class="btn" data-act="ver-comp" data-id="' + esc(comp.id) + '">' + CM.icon('doc') + 'Ver Factura C</button>' : '') + '<a class="btn" href="#/paciente/' + esc(d.dni) + '" data-act="modal-close">Ir a la ficha</a></div>',
       footer: '<button class="btn" data-act="modal-close">Cerrar</button>'
     });
   }
@@ -1138,7 +1138,8 @@
         fl('Nombre / genética *', '<input class="in" name="nombre" placeholder="Ej.: Fancy Q1">') +
         '<div class="f f2">' + fl('Quimiotipo', '<input class="in" name="quim" placeholder="Q1, Q2, Q3…">') + fl('Cantidad que ingresa *', '<input class="in num" name="cant" inputmode="decimal" placeholder="0">') + '</div>' +
         '<div class="f f2">' + fl('Aviso de stock bajo desde', '<input class="in num" name="min" inputmode="decimal" placeholder="' + CM.db.cfg.stockBajoDefault + '">') +
-        fl('Aporte sugerido por unidad (opcional)', '<input class="in num" name="sug" inputmode="decimal" placeholder="Si se deja vacío, toma el de la misma genética">') + '</div>' + cicloSelect('') + '<p class="err" role="alert" data-err></p></form>',
+        fl('Aporte sugerido por unidad (opcional)', '<input class="in num" name="sug" inputmode="decimal" placeholder="Si se deja vacío, toma el de la misma genética">') + '</div>' + cicloSelect('') +
+        fl('Código de barras (opcional)', '<div class="row" style="flex-wrap:nowrap;gap:8px"><input class="in" name="codigo" inputmode="numeric" placeholder="Escaneá el código del envase o generá uno" autocomplete="off" style="flex:1"><button type="button" class="btn" data-act="lote-cod-gen">Generar</button></div>') + '<p class="err" role="alert" data-err></p></form>',
       footer: '<button class="btn" type="button" data-act="modal-close">Cancelar</button><button class="btn pri" type="submit" form="fLN">Crear lote</button>'
     });
   };
@@ -1184,7 +1185,9 @@
     var cuL = e.cu ? e.cu.value : ''; if (cuL && !(CM.cultivo && CM.cultivo(cuL))) cuL = '';
     var sugL = e.sug && e.sug.value.trim() ? CM.parseMonto(e.sug.value) : CM.sugPorNombre(nombre);
     if (isNaN(sugL) || sugL < 0) return fail(f, 'sug', 'El aporte sugerido no es un importe válido.');
-    CM.db.lotes.push({ id: id, prod: prod, nombre: nombre, quim: e.quim.value.trim() || '—', unidad: un, min: min, ingreso: CM.hoy(), cu: cuL, sug: sugL || 0 });
+    var cod = e.codigo ? e.codigo.value.replace(/\s+/g, '') : '';
+    if (cod && CM.db.lotes.some(function (x) { return x.codigo === cod; })) return fail(f, 'codigo', 'Ese código de barras ya es de otro lote.');
+    CM.db.lotes.push({ id: id, prod: prod, nombre: nombre, quim: e.quim.value.trim() || '—', unidad: un, min: min, ingreso: CM.hoy(), cu: cuL, sug: sugL || 0, codigo: cod || undefined });
     CM.addMov(id, 'ingreso', cant, '', 'Ingreso inicial del lote');
     CM.audit('Nuevo lote', id + ' · ' + nombre + ' · ' + cantTxt(cant, un)); CM.save(); CM.modal.close(true); render(); CM.toast('Lote ' + id + ' creado.');
   };

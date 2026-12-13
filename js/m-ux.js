@@ -72,7 +72,7 @@
     return ok === qs.length ? 50 + Math.min(10, q.length) : 0;
   };
   var ACCIONES = [
-    ['Nueva dispensación', 'flask', function () { CM.acts.dispensar({ getAttribute: function () { return ''; } }); }, 'dispensaciones'],
+    ['Dispensa (F1)', 'flask', function () { CM.acts['ux-f1'](); }, 'dispensaciones'],
     ['Registrar donación', 'heart', function () { CM.acts.aporte({ getAttribute: function () { return ''; } }); }, 'aportes'],
     ['Nuevo paciente', 'users', function () { if (CM.acts['nuevo-paciente']) CM.acts['nuevo-paciente']({ getAttribute: function () { return ''; } }); }, 'pacientes'],
     ['Abrir caja', 'cash', function () { g.location.hash = '#/caja'; setTimeout(function () { if (CM.acts['caja-abrir'] && !CM.cajaAbierta()) CM.acts['caja-abrir'](); }, 120); }, 'caja'],

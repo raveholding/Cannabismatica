@@ -57,6 +57,8 @@
           (cb.length ? '<div class="dz-cb" role="group" aria-label="Combos">' + cb.map(function (p) { var q = p.base + (p.extra || 0); return '<button type="button" class="btn sm' + (r.cant === q ? ' on' : '') + '" data-act="dz-combo" data-i="' + i + '" data-q="' + q + '">' + esc(p.nombre) + ' <small>(' + CM.fmtNum(q) + ' ' + un(l) + ')</small></button>'; }).join('') + '</div>' : '') +
           (c.promo && c.desc > 0 ? '<p class="hint dz-pr">🎁 ' + esc(c.promo.nombre) + ': ' + (c.libres ? CM.fmtNum(c.libres) + ' ' + un(l) + ' sin aporte' : '') + ' (−' + money(c.desc) + ')</p>' : '') + '</div>';
       }).join('') + '</div>' : '<p class="hint" style="margin:10px 0">Tocá un lote o escribí su nombre para agregarlo.</p>') +
+      '<div class="dz-ind"><label class="dz-lb" for="dzInd">Indicación / posología</label><input class="in" id="dzInd" data-dzx="indic" value="' + esc(ST.indic || '') + '" placeholder="Según indicación médica" autocomplete="off">' +
+      '<label class="dz-lb" for="dzObs">Observación</label><textarea class="in" id="dzObs" data-dzx="obs" style="min-height:56px" placeholder="Obligatoria si el REPROCANN está en trámite, sin cargar o se supera el tope">' + esc(ST.obs || '') + '</textarea></div>' +
       '<div class="row sp dz-tot"><span>Donación sugerida</span><b>' + money(total()) + '</b></div><p class="hint" style="margin:0 0 8px">Medio: <b>' + esc(CM.MEDIOS[ST.medio] || ST.medio) + '</b> · la donación es voluntaria y se puede cambiar al confirmar.</p>' +
       '<button type="button" class="btn pri dz-go" data-act="dz-ok"' + (L.length ? '' : ' disabled') + '>Dispensar (F12)</button>' +
       '<div class="row" style="margin-top:8px"><button type="button" class="btn" data-act="dz-vaciar"' + (L.length ? '' : ' disabled') + '>Borrar operación (F7)</button><button type="button" class="btn" data-act="promos">Promociones (F6)</button></div></section>';
@@ -104,7 +106,11 @@
     r.cant = q; ST.sel = i; refrescar();
   };
   CM.acts['dz-prod'] = function (t) { ST.prod = t.getAttribute('data-p'); CM.render(); };
-  CM.acts['dz-vaciar'] = function () { ST.lines = []; ST.dni = ''; ST.pq = ''; refrescar(); };
+  CM.acts['dz-vaciar'] = function () { ST.lines = []; ST.dni = ''; ST.pq = ''; ST.indic = ''; ST.obs = ''; refrescar(); };
+  d.addEventListener('input', function (e) { var k = e.target && e.target.getAttribute && e.target.getAttribute('data-dzx'); if (k) ST[k] = e.target.value; });
+  /* después de dispensar, la Dispensa queda limpia para el próximo paciente */
+  var fds0 = CM.forms.dispensar;
+  if (fds0) CM.forms.dispensar = function (f) { var n0 = (CM.db.disp || []).length, r = fds0.apply(this, arguments); if ((CM.db.disp || []).length > n0) { ST.lines = []; ST.dni = ''; ST.pq = ''; ST.indic = ''; ST.obs = ''; ST.sel = -1; if (enDz()) refrescar(); } return r; };
   CM.acts['dz-fk'] = function (t) { tecla(+t.getAttribute('data-n')); };
   d.addEventListener('input', function (e) {
     var t = e.target; if (!t) return;
@@ -131,7 +137,7 @@
     if (e.target.id === 'dzPac') { e.preventDefault(); buscarPac(); return; }
     if (e.target.id !== 'dzQ') return; e.preventDefault();
     var q = e.target.value.trim(); if (!q) return;
-    var ex = lotesOk().filter(function (l) { return l.id.toLowerCase() === q.toLowerCase(); })[0], l = lista();
+    var ex = lotesOk().filter(function (l) { return l.id.toLowerCase() === q.toLowerCase() || (l.codigo && l.codigo === q.replace(/\s+/g, '')); })[0], l = lista();
     var r = ex || (l.length === 1 ? l[0] : null);
     if (r) { ST.q = ''; agregar(r.id); var g2 = d.getElementById('dzList'); if (g2) g2.innerHTML = grilla(); e.target.value = ''; }
     else CM.toast(l.length ? 'Hay varios lotes: tocá el que corresponde.' : 'No se encontró «' + q + '».', true);
@@ -151,6 +157,7 @@
       c.value = String(r.cant).replace('.', ','); c.dispatchEvent(new Event('input', { bubbles: true })); c.dispatchEvent(new Event('change', { bubbles: true }));
     });
     var m = f.elements.medio; if (m) { m.value = ST.medio; m.dispatchEvent(new Event('change', { bubbles: true })); }
+    ['indic', 'obs'].forEach(function (k) { var x = f.elements[k]; if (x && ST[k]) { x.value = ST[k]; x.dispatchEvent(new Event('input', { bubbles: true })); } });
     if (CM.apcRecalc) CM.apcRecalc(f);
     var ob = f.elements.medio; if (ob) ob.focus();
   }
@@ -178,7 +185,7 @@
     if (!enDz()) return;
     e.preventDefault(); e.stopImmediatePropagation(); tecla(n);
   }, true);
-  /* «Registrar dispensación (F1)» sigue abriendo la ventana de siempre; dentro de la Dispensa, F1 es Efectivo */
+  /* F1 abre la Dispensa (es la única forma de dispensar); dentro de la Dispensa, F1 es Efectivo */
   var st = d.createElement('style'); st.textContent =
     '.dz-bar{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;margin:0 0 12px;position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0}' +
     '.dz-bar .fk{border:1px solid var(--bd);background:var(--s1);border-radius:12px;padding:6px 4px;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;color:var(--tx);font:inherit;line-height:1.1}' +

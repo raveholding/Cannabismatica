@@ -7,6 +7,12 @@ Sitio: https://raveholding.github.io/Cannabismatica/
 
 ## Novedades (2026-12-13)
 
+- **Una sola Dispensa (F1)**: se quitó «Registrar dispensación»; el botón de arriba, F1, la ficha del paciente y Dispensaciones abren la Dispensa (con el paciente si venís de su ficha). La Dispensa tiene **Indicación / posología** y **Observación**; F12 confirma como siempre. Después de dispensar se ofrece **Imprimir ticket (opcional)**.
+- **Códigos de barras en los lotes** (como AlmacenRAVE): al crear un lote se escanea o se genera (EAN-13 interno); en Trazabilidad / Stock está la tarjeta «Códigos de barras» para imprimir etiquetas; en la Dispensa se escanea y el lote se agrega solo.
+- **El equipo son los usuarios**: cada usuario creado (con su correo) tiene su legajo en Personal y fichaje; los que faltaban se cargan solos con «datos por completar».
+- **Tablas que entran**: códigos, fechas, montos y cantidades en una línea, acciones de cada fila juntas (sólo ícono), letra y espacios más compactos en computadora.
+
+
 - Diseño igual a la demo de ONG de Vincular Business: mismos íconos en todo el menú, barra de arriba con fichas (buscar Ctrl K, avisos, menú público y tema; en el celular ☰, buscar, avisos y tema), barra de abajo flotante (Dispensa · REPROCANN · Pacientes · Historia · Más) y pie del menú como AlmacenRAVE (usuario con «Cerrar sesión» y «Desarrollado por Vincular Business» con WhatsApp y Mi portal), siempre visible.
 - Menú público a todo el ancho, botón de WhatsApp como el de la web de VB y una sola línea «Desarrollado por VINCULAR BUSINESS» (sin el cartel del desarrollador).
 

@@ -51,14 +51,14 @@ with sync_playwright() as pw:
     p.click('#nav .nav-gh[data-g="Donaciones y caja"]'); p.wait_for_timeout(100)
 
     # ---------- botón principal y F1 ----------
-    chk(p.locator('#sideCta').is_visible(), 'botón «Registrar dispensación» arriba del menú')
+    chk(p.locator('#sideCta').is_visible() and 'Dispensa' in p.inner_text('#sideCta'), 'botón «Dispensa» arriba del menú')
     p.click('#sideCta'); p.wait_for_timeout(300)
-    chk(p.locator('#fDS').count() == 1, 'abre la dispensación'); p.keyboard.press('Escape'); p.wait_for_timeout(150)
+    chk(p.evaluate('location.hash') == '#/dispensa', 'abre la Dispensa'); ir('#/inicio')
     p.keyboard.press('F1'); p.wait_for_timeout(300)
-    chk(p.locator('#fDS').count() == 1, 'F1 abre la dispensación'); p.keyboard.press('Escape'); p.wait_for_timeout(150)
+    chk(p.evaluate('location.hash') == '#/dispensa', 'F1 abre la Dispensa')
     dni = ev("Object.keys(CM.db.pacientes)[0]")
     ir('#/paciente/' + dni); p.keyboard.press('F1'); p.wait_for_timeout(300)
-    chk(p.locator('#fDS [name=dni]').count() and p.input_value('#fDS [name=dni]') == dni or p.locator('#fDS', has_text=ev("CM.db.pacientes[%s].nombre" % json.dumps(dni)).split(' (')[0]).count() == 1, 'desde la ficha, F1 abre la dispensación de ese paciente')
+    chk(p.evaluate('location.hash') == '#/dispensa' and ev('CM.dispensaST.dni') == dni, 'desde la ficha, F1 abre la Dispensa con ese paciente')
     p.keyboard.press('Escape'); p.wait_for_timeout(150)
     como('operador'); ir('#/inicio')
     puede = ev("CM.can('dispensaciones','oper')")

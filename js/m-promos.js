@@ -253,7 +253,7 @@
     var V = CM.VIEWS; if (!V || !V.dispensaciones || V.dispensaciones._promo) return;
     var orig = V.dispensaciones;
     V.dispensaciones = function (r) {
-      var out = orig(r), k = '<button class="btn pri" data-act="dispensar" data-dni="">', i = out.indexOf(k);
+      var out = orig(r), k = '<button class="btn pri" data-act="ux-f1" data-dni="">', i = out.indexOf(k);
       if (i < 0) return out;
       var j = out.indexOf('</button></div>', i);
       if (j < 0) return out;
@@ -265,7 +265,7 @@
   engancharVista(); if (!v0) document.addEventListener('DOMContentLoaded', engancharVista);
 
   /* ---------- Promociones desde la misma dispensa (2026-12-05) ----------
-     En el formulario «Registrar dispensación» hay un botón «🎁 Promociones y descuentos»: abre la lista para ver, editar,
+     En la confirmación de la Dispensa hay un botón «🎁 Promociones y descuentos»: abre la lista para ver, editar,
      crear, pausar o eliminar promociones y, al cerrarla, vuelve a la dispensa con todo lo que ya estaba cargado
      (paciente, productos, cantidades, medio, observaciones) y las promociones actualizadas en cada producto. */
   function fotoDisp(f) {
