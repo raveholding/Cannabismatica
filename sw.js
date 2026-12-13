@@ -2,10 +2,10 @@
    - Archivos con versión (?v=…): se guardan y se sirven desde el equipo (cambian de nombre cuando hay una versión nueva).
    - La página (index.html), config.js e imágenes: primero la red (para tener siempre lo último); si no hay red o tarda más de 4 s, lo guardado.
    - NUNCA toca pedidos a otros sitios (Supabase, Google): datos y sesiones van siempre directo al servidor. */
-var CACHE = 'vbong-v5';
+var CACHE = 'vbong-v6';   /* sólo borra sus propias copias (vbong-…): no toca las de otros sistemas del mismo sitio */
 self.addEventListener('install', function (e) { self.skipWaiting(); });
 self.addEventListener('activate', function (e) {
-  e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); })); }).then(function () { return self.clients.claim(); }));
+  e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== CACHE && k.indexOf(CACHE.replace(/\d+$/, '')) === 0; }).map(function (k) { return caches.delete(k); })); }).then(function () { return self.clients.claim(); }));
 });
 function guardar(req, res) { if (res && res.ok && res.type === 'basic') { var c = res.clone(); caches.open(CACHE).then(function (ca) { ca.put(req, c); }); } return res; }
 self.addEventListener('fetch', function (e) {

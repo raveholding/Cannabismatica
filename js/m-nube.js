@@ -103,6 +103,7 @@
   }
   function hdr(auth) {
     var h = { apikey: CFG.key, 'Content-Type': 'application/json' };
+    if (CFG.schema) { h['Accept-Profile'] = CFG.schema; h['Content-Profile'] = CFG.schema; }   /* otra organización en el mismo proyecto: su propio esquema, sin mezclar datos */
     if (auth && N.ses && N.ses.at) h.Authorization = 'Bearer ' + N.ses.at;
     return h;
   }

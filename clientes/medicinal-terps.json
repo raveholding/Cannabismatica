@@ -1,0 +1,262 @@
+{
+ "id": "mtong",
+ "nombre": "Medicinal Terps",
+ "prefijo": "mtong:",
+ "destino": "../../medicinal-terps/nuevo",
+ "nube": {
+  "url": "",
+  "key": "",
+  "schema": "ong"
+ },
+ "imagenes": {
+  "logo.png": "medicinal-terps/logo.png",
+  "icon-192.png": "medicinal-terps/icon-192.png",
+  "icon-512.png": "medicinal-terps/icon-512.png",
+  "favicon.png": "medicinal-terps/favicon.png"
+ },
+ "textos": [
+  [
+   "Fundación Cannabismatica Investigación y Desarrollo",
+   "Medicinal Terps"
+  ],
+  [
+   "Fundacion Cannabismatica I+D",
+   "Medicinal Terps"
+  ],
+  [
+   "Fundación Cannabismatica I+D",
+   "Medicinal Terps"
+  ],
+  [
+   "FUNDACION CANNABISMATICA I+D",
+   "MEDICINAL TERPS"
+  ],
+  [
+   "Cannabismatica Investigación y Desarrollo",
+   "Medicinal Terps"
+  ],
+  [
+   "Cannabismatica I+D",
+   "Medicinal Terps"
+  ],
+  [
+   "Cannabismatica-Invitados",
+   "MedicinalTerps-Invitados"
+  ],
+  [
+   "https://raveholding.github.io/PorteroCannabismatica/",
+   ""
+  ],
+  [
+   "https://www.instagram.com/cannabismatica",
+   "https://www.instagram.com/medicinalterps"
+  ],
+  [
+   "@cannabismatica",
+   "@medicinalterps"
+  ],
+  [
+   "cannabismatica@gmail.com",
+   "medicinalterps@gmail.com"
+  ],
+  [
+   "respaldo_cifrado_cannabismatica_",
+   "respaldo_cifrado_medicinalterps_"
+  ],
+  [
+   "Islas Malvinas 137",
+   "Las Palmeras 90, Barrio Tres Cerritos"
+  ],
+  [
+   "Cannabismática",
+   "Medicinal Terps"
+  ],
+  [
+   "Cannabismatica",
+   "Medicinal Terps"
+  ],
+  [
+   "CANNABISMATICA",
+   "MEDICINAL TERPS"
+  ]
+ ],
+ "colores": [
+  [
+   "#1F8A70",
+   "#111113"
+  ],
+  [
+   "#176f5a",
+   "#000000"
+  ],
+  [
+   "rgba(31,138,112,",
+   "rgba(17,17,19,"
+  ],
+  [
+   "rgba(31, 138, 112,",
+   "rgba(17, 17, 19,"
+  ],
+  [
+   "#A8E600",
+   "#F4CE00"
+  ],
+  [
+   "#94cc00",
+   "#dcb900"
+  ],
+  [
+   "#93cc00",
+   "#dcb900"
+  ],
+  [
+   "#EEF9CC",
+   "#FFF4B8"
+  ],
+  [
+   "#a0de4a",
+   "#F4CE00"
+  ],
+  [
+   "#7fb838",
+   "#dcb900"
+  ],
+  [
+   "rgba(168,230,0,",
+   "rgba(244,206,0,"
+  ],
+  [
+   "rgba(160,222,74,",
+   "rgba(244,206,0,"
+  ],
+  [
+   "#0a0e0a",
+   "#0f0f12"
+  ],
+  [
+   "#111712",
+   "#17171b"
+  ],
+  [
+   "#171f18",
+   "#1c1c21"
+  ],
+  [
+   "#1e2820",
+   "#24242a"
+  ],
+  [
+   "#263226",
+   "#2c2c34"
+  ],
+  [
+   "#334433",
+   "#3a3a44"
+  ],
+  [
+   "#e9f0e6",
+   "#f1f1f4"
+  ],
+  [
+   "#93a58f",
+   "#a3a3b0"
+  ],
+  [
+   "#060806",
+   "#0b0b0d"
+  ],
+  [
+   "#0f130e",
+   "#151518"
+  ],
+  [
+   "#141912",
+   "#1a1a1f"
+  ],
+  [
+   "#1b2119",
+   "#212127"
+  ],
+  [
+   "#232b20",
+   "#2a2a31"
+  ],
+  [
+   "#313c2d",
+   "#383842"
+  ],
+  [
+   "#eef3ea",
+   "#f1f1f4"
+  ],
+  [
+   "#9aa795",
+   "#a3a3b0"
+  ],
+  [
+   "#F4F6F1",
+   "#F6F4EE"
+  ],
+  [
+   "#eef1ea",
+   "#efede6"
+  ],
+  [
+   "#e6eae1",
+   "#ececf0"
+  ],
+  [
+   "#d3dacd",
+   "#dcdce2"
+  ],
+  [
+   "#5f6a5a",
+   "#666670"
+  ],
+  [
+   "#0B0E09",
+   "#111113"
+  ],
+  [
+   "#0c1504",
+   "#111113"
+  ],
+  [
+   "#262b23",
+   "#26262c"
+  ],
+  [
+   "#142014",
+   "#1a1a1f"
+  ],
+  [
+   "#080c08",
+   "#0b0b0d"
+  ],
+  [
+   "#171d15",
+   "#1a1a1f"
+  ],
+  [
+   "#d6eb8a",
+   "#ffe9a0"
+  ],
+  [
+   "#c9d3c4",
+   "#d0d0d6"
+  ],
+  [
+   "#8a9686",
+   "#8f8f99"
+  ]
+ ],
+ "prohibidos": [
+  "Cannabismatica",
+  "Cannabismática",
+  "CANNABISMATICA",
+  "cannabismatica",
+  "ouvfubqmrixdbgjhzhiu",
+  "Islas Malvinas"
+ ],
+ "css": ".side .brand img,html[data-tema] .side .brand img{max-height:64px;width:auto;max-width:100%;filter:none!important;border-radius:14px}.side .brand{justify-content:flex-start}.pub-logo img,.pub-brand img{filter:none!important}.pub-hero-bg{color:#F4CE00!important;opacity:.22}.pub-hero-bg svg,.pub-hero-bg svg *{stroke:#F4CE00!important}"
+}
