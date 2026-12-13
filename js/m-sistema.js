@@ -76,7 +76,7 @@
   var HAL = [
     ['printer_thermal', 'Impresora térmica de tickets (ESC/POS, 58 y 80 mm)', 'USB · Serie · red (TCP 9100) · Bluetooth · impresora de Windows'],
     ['printer_a4', 'Impresora A4 / láser', 'Driver de Windows o PDF'],
-    ['printer_label', 'Impresora de etiquetas (ZPL / EPL)', 'USB · red · driver de Windows'],
+    ['printer_label', 'Impresora de etiquetas (Gran28 D400 de la fundación)', 'USB · driver de Windows · térmica 300 dpi, hasta 110 mm'],
     ['scanner', 'Lector de código de barras / QR', 'Modo teclado (sin configuración) o serie'],
     ['scale', 'Balanza (peso estable en vivo)', 'Serie / USB; el protocolo depende de la marca [VERIFICAR]'],
     ['nfc_reader', 'Lector NFC', 'USB (PC/SC) en Windows · Web NFC en Android'],

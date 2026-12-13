@@ -980,6 +980,7 @@
   CM.acts['etiqueta-print'] = function (t) {
     var d = CM.db.disp.filter(function (x) { return x.id === t.getAttribute('data-id'); })[0]; if (d) CM.imprimir(etiquetaHTML(d));
   };
+  CM.etiquetaHTML = function (d) { return etiquetaHTML(d); };
   function etiquetaHTML(d) {
     var peso = d.unidad === 'g' ? 'Peso neto: ' + CM.fmtNum(d.cant) + ' g' : 'Cantidad: ' + cantTxt(d.cant, d.unidad);
     return '<div class="doc" style="padding:0;max-width:362px;background:none"><div class="label" style="background:#fff;color:#111"><div class="darkband"><img src="assets/logo.png" alt="Cannabismatica Investigación y Desarrollo"></div>' +
