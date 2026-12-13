@@ -179,6 +179,134 @@
   CM.acts['vb-prueba'] = function () { avisar({ id: 'prueba', t: 'Así llega una solicitud nueva', s: 'Aviso de prueba', voz: 'Así suena el aviso de una solicitud nueva' }); };
   d.addEventListener('change', function (e) { var t = e.target; if (!t.getAttribute || !t.getAttribute('data-vbav')) return; cfgAv()[t.getAttribute('data-vbav')] = t.checked; try { CM.save(); } catch (x) { /* nada */ } });
 
+
+
+  /* ---------- Módulos (como en Vincular Business): prender y apagar cada módulo ---------- */
+  var MOD_D = { dispensaciones: 'Dispensa con teclas F, historial y etiquetas', pacientes: 'Legajos, solicitudes del menú y Drive', aportes: 'Donaciones voluntarias y comprobantes', reprocann: 'Vencimientos de la ONG y de cada paciente',
+    trazabilidad: 'Stock por lote y movimientos', dashboard: 'Indicadores y gráficos', caja: 'Cajas, traspasos, arqueo y cierres', inventario: 'Insumos, envases y materiales', fidelizacion: 'Club, sellos, cupones y membresías', personal: 'Legajos, fichaje, horas y vacaciones',
+    tareas: 'Tareas del equipo y organigrama', menu: 'Menú público con formulario y turnero', nube: 'Respaldo y sincronización', perifericos: 'Impresora, lector de huellas y ticket', importexport: 'Importar y exportar datos', integraciones: 'Conexiones con otros servicios', cultivo: 'Ciclos, genéticas y planilla de seguimiento' };
+  if (CM.NAV && !CM.NAV.some(function (n) { return n[0] === 'modulos'; })) {
+    var ia = -1; CM.NAV.forEach(function (n, i) { if (n[0] === 'ajustes') ia = i; });
+    CM.NAV.splice(ia >= 0 ? ia + 1 : CM.NAV.length, 0, ['modulos', 'Módulos', 'gear', 'ajustes']);
+  }
+  if (CM.TITULOS) CM.TITULOS.modulos = 'Módulos';
+  EMO.modulos = '🎛️';
+  CM.VIEWS.modulos = function () {
+    var vistos = {}, mods = [], PROT = ['inicio', 'ajustes', 'usuarios', 'auditoria'];
+    (CM.NAV || []).forEach(function (n) {
+      if (n[0] === '-' || PROT.indexOf(n[3]) >= 0) return;
+      if (vistos[n[3]]) { vistos[n[3]].n += ' · ' + n[1]; return; }
+      vistos[n[3]] = { k: n[3], r: n[0], n: n[1] }; mods.push(vistos[n[3]]);
+    });
+    var edita = CM.can && CM.can('ajustes', 'admin');
+    return '<div class="page-h"><div><h1>Módulos</h1><p>Prendé o apagá cada módulo según cómo trabaja la fundación. Lo apagado desaparece del menú y no se borra ningún dato.</p></div></div>' +
+      '<section class="card"><div class="row" style="gap:10px"><span style="font-size:24px">🧩</span><div><h2 style="margin:0">Modelo de negocio</h2><p style="margin:4px 0 0"><b>ONG de cannabis medicinal</b> <span class="pill">Sistema VB a medida</span></p><p class="hint" style="margin:4px 0 0">Rubro: ' + esc((CM.db.cfg && CM.db.cfg.rubroOng) || '') + '</p></div></div></section>' +
+      '<form class="card f" data-form="cfg-mods" style="margin-top:14px"><h2>Módulos del sistema</h2><div class="vb-mods">' + mods.map(function (m) {
+        var on = !(CM.modApagado && CM.modApagado(m.k));
+        return '<label class="vb-mod"><span class="vb-mi" aria-hidden="true">' + (EMO[m.r] || '🧩') + '</span><span class="vb-mt"><b>' + esc(m.n) + '</b><small>' + esc(MOD_D[m.k] || '') + '</small></span><span class="vb-sw"><input type="checkbox" name="' + esc(m.k) + '"' + (on ? ' checked' : '') + (edita ? '' : ' disabled') + '><i></i></span></label>';
+      }).join('') + '</div><div class="row" style="margin-top:12px"><button class="btn pri" type="submit"' + (edita ? '' : ' disabled') + '>Guardar módulos</button>' + (edita ? '' : '<span class="hint">Sólo la administración cambia los módulos.</span>') + '</div></form>';
+  };
+
+  /* ---------- barra lateral y barra de arriba como Vincular Business ---------- */
+  function iniciales(n) { return String(n || '?').replace(/\(.*?\)/g, '').trim().split(/\s+/).slice(0, 2).map(function (x) { return x.charAt(0).toUpperCase(); }).join(''); }
+  function usuario() {
+    var me = CM.nube && CM.nube.ses && CM.nube.ses.me, u = CM.usuarioActual ? CM.usuarioActual() : null;
+    var nombre = (me && me.nombre) || (u && u.nombre) || (CM.db && CM.db.cfg && CM.db.cfg.operador) || '', rol = (me && me.rol) || (u && u.rol) || (CM.db && CM.db.cfg && CM.db.cfg.rol) || '';
+    return { nombre: String(nombre).replace(/\s*\((ficticio|ficticia|ejemplo)\)/i, ''), rol: (CM.ROLES && CM.ROLES[rol]) || rol };
+  }
+  function lateral() {
+    var side = d.querySelector('aside.side'); if (!side || d.body.classList.contains('pub')) return;
+    var u = usuario(), box = d.getElementById('vbUser');
+    if (!u.nombre) { if (box) box.hidden = true; return; }
+    var html = '<div class="vb-uc"><span class="vb-av">' + esc(iniciales(u.nombre)) + '</span><span class="vb-un"><b>' + esc(u.nombre) + '</b><small>' + esc(u.rol) + '</small></span><button type="button" class="vb-ub" data-act="vb-salir" title="Salir o cambiar de usuario" aria-label="Salir o cambiar de usuario">⇄</button></div>' +
+      '<div class="vb-dev"><span>Desarrollado por<br><b>Vincular Business</b></span><a href="https://wa.me/' + ((CM.DEV && CM.DEV.wa) || '5493874484132') + '?text=' + encodeURIComponent('Hola Vincular Business, consulto por el sistema de la fundación.') + '" target="_blank" rel="noopener noreferrer" title="Soporte por WhatsApp" aria-label="Soporte por WhatsApp">💬</a></div>';
+    if (!box) { box = d.createElement('div'); box.id = 'vbUser'; side.appendChild(box); }
+    box.hidden = false; if (box._h !== html) { box._h = html; box.innerHTML = html; }
+    var top = d.querySelector('header.top');
+    if (top && !d.getElementById('vbTop')) { var t = d.createElement('div'); t.id = 'vbTop'; var lg = top.querySelector('.logo-m'); top.insertBefore(t, lg ? lg.nextSibling : top.firstChild); }
+    var vt = d.getElementById('vbTop'), ong = (CM.db && CM.db.ong && CM.db.ong.nombre) || 'Fundación';
+    var th = '<b>' + esc(String(ong).replace(/^Fundación\s+/i, '').replace(/\s+Investigación y Desarrollo$/i, ' I+D')) + '</b><span class="vb-badge">Sistema VB</span>';
+    if (vt && vt._h !== th) { vt._h = th; vt.innerHTML = th; }
+    var uc = d.getElementById('userChip');
+    if (top && uc && !d.getElementById('vbPub')) {
+      var m = d.createElement('a'); m.id = 'vbPub'; m.className = 'vb-tb'; m.href = '#/m'; m.target = '_blank'; m.rel = 'noopener'; m.title = 'Ver el menú público'; m.setAttribute('aria-label', 'Ver el menú público'); m.textContent = '↗'; top.insertBefore(m, uc);
+    }
+  }
+  CM.acts['vb-salir'] = function () {
+    if (CM.acts.salir) return CM.acts.salir();
+    if (CM.logout) { CM.logout(); location.hash = '#/'; CM.render(); }
+  };
+
+  /* ---------- Fichaje del equipo con huella (confirmado por la fundación el 2026-12-13) ---------- */
+  var CONS_EMP = 'Autorizo a la fundación a registrar mi huella digital sólo para marcar mi entrada y salida. Se guarda cifrada en la PC del lector (nunca la imagen) y puedo pedir que se borre cuando quiera.';
+  var DEDOS = ['Índice derecho', 'Índice izquierdo', 'Pulgar derecho', 'Pulgar izquierdo', 'Mayor derecho', 'Mayor izquierdo'];
+  function HU() { return CM.huella || null; }
+  function huOn() { var h = HU(); return !!(h && h.activa && h.activa()); }
+  function huListo() { var h = HU(); return !!(h && h.listo && h.listo()); }
+  function refEmp(e) { return 'EMP-' + String(e.id).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 30); }
+  function empDe(id) { return (CM.db.staff || []).filter(function (e) { return e.id === id; })[0] || null; }
+  function empPorRef(ref) { return (CM.db.staff || []).filter(function (e) { return e.huella && e.huella.ref === ref && e.activo !== false; })[0] || null; }
+  function nomE(e) { return e ? String(e.nombre || '').replace(/\s*\((ficticio|ficticia)\)/i, '') : '—'; }
+  function lectura(titulo, txt) { CM.modal.open({ title: titulo, body: '<div style="text-align:center;padding:10px"><div style="font-size:54px" aria-hidden="true">☝</div><p data-vbhu aria-live="polite" style="font-size:18px;font-weight:700">' + esc(txt) + '</p><p class="hint" data-vbhp></p></div>', footer: '<button class="btn" type="button" data-act="hu-cancelar">Cancelar</button>' }); }
+  function prog(j) { var m = d.querySelector('[data-vbhu]'), p = d.querySelector('[data-vbhp]'); if (m) m.textContent = j.mensaje || ''; if (p) p.textContent = j.pasos > 1 ? 'Lectura ' + j.paso + ' de ' + j.pasos : ''; }
+  CM.acts['vb-fichar-huella'] = function () {
+    var h = HU(); if (!huListo()) return CM.toast('El lector de huellas no está listo en esta PC. Revisalo en Periféricos → Lector de huellas.', true);
+    lectura('Fichar con huella', 'Apoyá el dedo en el lector');
+    h.pedir('/identificar', {}).then(function (j) { return h.esperar(j.trabajo, prog); }).then(function (r) {
+      CM.modal.close(true);
+      var e = r && r.ok ? empPorRef(r.ref) : null;
+      if (!e) { CM.audit('Fichada con huella rechazada', 'Huella sin empleado registrado · equipo ' + ((r && r.equipo) || '')); return CM.toast(r && r.ok ? 'Esa huella no es de un empleado del equipo.' : 'No se reconoció la huella. Probá de nuevo o fichá con tarjeta, QR o DNI.', true); }
+      var x = CM.fichar(e.dni || (CM.tokenEmp ? CM.tokenEmp(e) : ''), 'Huella');
+      if (x.err) return CM.toast(x.err, true);
+      CM.audit('Fichada', nomE(e) + ' · ' + x.ok.tipo + ' · Huella'); CM.save(); CM.render();
+      CM.toast((x.ok.tipo === 'entrada' ? '✅ Entrada' : '👋 Salida') + ' de ' + nomE(e) + ' · ' + CM.fmtHora(x.ok.ts) + ' h');
+    }, function (er) { CM.modal.close(true); if (er && er.message !== 'Cancelado.') CM.toast(er.message || 'No se pudo leer la huella.', true); });
+  };
+  CM.acts['vb-emp-huella'] = function (t) {
+    if (!CM.need('personal', 'oper')) return;
+    var e = empDe(t.getAttribute('data-id')); if (!e) return;
+    if (!huListo()) return CM.toast('El lector de huellas no está listo en esta PC. Revisalo en Periféricos → Lector de huellas.', true);
+    CM.modal.open({ title: 'Registrar huella · ' + nomE(e), body: '<form id="fVBH" data-form="vb-emp-enrolar" class="f" autocomplete="off" novalidate><input type="hidden" name="id" value="' + esc(e.id) + '">' +
+      '<div class="card flat"><b>Consentimiento del empleado</b><p style="margin:6px 0 0">' + esc(CONS_EMP) + '</p></div><label class="chk"><input type="checkbox" name="acepta"><span>' + esc(nomE(e)) + ' leyó y aceptó el consentimiento</span></label>' +
+      '<label class="fl"><span>Dedo</span><select class="in" name="dedo">' + DEDOS.map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('') + '</select></label><p class="hint">Se lee 3 veces el mismo dedo.</p><p class="err" role="alert" data-err></p></form>',
+      footer: '<button class="btn" type="button" data-act="modal-close">Cancelar</button><button class="btn pri" type="submit" form="fVBH">Empezar la lectura</button>' });
+  };
+  CM.forms['vb-emp-enrolar'] = function (f) {
+    var e = empDe(f.elements.id.value), h = HU(); if (!e || !h) return;
+    if (!f.elements.acepta.checked) { var er = f.querySelector('[data-err]'); if (er) er.textContent = 'Sin el consentimiento no se registra la huella.'; return; }
+    var ref = refEmp(e), dedo = f.elements.dedo.value;
+    lectura('Registrar huella', 'Apoyá el dedo en el lector (1 de 3)');
+    h.pedir('/enrolar', { ref: ref, dedo: dedo }).then(function (j) { return h.esperar(j.trabajo, prog); }).then(function (r) {
+      if (r.ref !== ref) throw new Error('El lector devolvió un resultado inesperado.');
+      e.huella = { ref: ref, hash: r.hash || '', dedo: dedo, ts: r.ts || new Date().toISOString(), user: CM.db.cfg.operador, equipo: r.equipo || '', consent: { ts: new Date().toISOString(), texto: 'v1' } };
+      CM.audit('Huella del empleado registrada', nomE(e) + ' · ' + dedo + ' · equipo ' + (r.equipo || '')); CM.save(); CM.modal.close(true); CM.render(); CM.toast('Huella registrada. Ya puede fichar con el dedo.');
+    }, function (er) {
+      CM.modal.close(true);
+      var otro = er.res && er.res.codigo === 'huella_de_otro';
+      CM.toast(otro ? 'Esa huella ya está registrada para otra persona. No se registró.' : (er.message || 'No se pudo registrar.'), true);
+    });
+  };
+  CM.acts['vb-emp-quitar'] = function (t) {
+    if (!CM.need('personal', 'oper')) return;
+    var e = empDe(t.getAttribute('data-id')), h = HU(); if (!e || !e.huella) return;
+    var fin = function () { var ref = e.huella.ref; delete e.huella; CM.audit('Huella del empleado quitada', nomE(e) + ' · ' + ref); CM.save(); CM.render(); CM.toast('Huella quitada.'); };
+    if (h && huListo()) h.pedir('/borrar', { ref: e.huella.ref }).then(fin, fin); else fin();
+  };
+  function tarjetaHuellaEquipo() {
+    var on = huOn(), listo = huListo(), st = (CM.db.staff || []).filter(function (e) { return e.activo !== false; });
+    if (!on) return '<section class="card vb-hu-eq"><div class="row sp"><div><h2 style="margin:0">☝ Fichaje con huella</h2><p class="hint" style="margin:4px 0 0">Para que el equipo fiche con el dedo, activá el lector en Periféricos → Lector de huellas (una sola vez por PC).</p></div><a class="btn" href="#/perifericos">Ir a Periféricos</a></div></section>';
+    return '<section class="card vb-hu-eq"><div class="row sp"><div><h2 style="margin:0">☝ Fichaje con huella</h2><p class="hint" style="margin:4px 0 0">El empleado apoya el dedo y el sistema sabe solo si entra o sale. ' + (listo ? '<span class="pill p-ok">Lector listo</span>' : '<span class="pill p-warn">Falta el agente o el lector en esta PC</span>') + '</p></div>' +
+      '<button class="btn pri vb-big" data-act="vb-fichar-huella"' + (listo ? '' : ' disabled') + '>☝ Fichar con huella</button></div>' +
+      '<div class="tw" style="margin-top:12px"><table><thead><tr><th>Empleado</th><th>Huella</th><th></th></tr></thead><tbody>' + st.map(function (e) {
+        return '<tr><td><b>' + esc(nomE(e)) + '</b><br><small class="hint">' + esc(e.cargo || '') + '</small></td><td>' + (e.huella ? '<span class="pill p-ok">Registrada · ' + esc(e.huella.dedo || '') + '</span>' : '<span class="pill">Sin huella</span>') + '</td><td class="acts">' +
+          (e.huella ? '<button class="btn sm" data-act="vb-emp-huella" data-id="' + esc(e.id) + '">Volver a registrar</button><button class="btn sm bad" data-act="vb-emp-quitar" data-id="' + esc(e.id) + '">Quitar</button>' : '<button class="btn sm pri" data-act="vb-emp-huella" data-id="' + esc(e.id) + '">Registrar huella</button>') + '</td></tr>';
+      }).join('') + '</tbody></table></div></section>';
+  }
+  function engancharPersonal() {
+    var V = CM.VIEWS; if (!V.personal || V.personal._vb) return;
+    var o = V.personal; V.personal = function () { var h = o.apply(this, arguments); try { var k = h.indexOf('<div class="grid g2"><section class="card"><h2>Fichar entrada o salida'); return k < 0 ? h : h.slice(0, k) + tarjetaHuellaEquipo() + h.slice(k); } catch (e) { return h; } }; V.personal._vb = true;
+  }
+
   /* ---------- estilos ---------- */
   var css = d.createElement('style'); css.id = 'vb-esencia';
   css.textContent =
@@ -198,13 +326,21 @@
     '.vb-av{display:flex;align-items:center;gap:12px;padding:14px;border-radius:16px;background:var(--s1,#fff);color:var(--tx,#111);border:2px solid var(--ac,#1F8A70);box-shadow:0 14px 40px rgba(0,0,0,.25);animation:vbav .3s ease-out}' +
     '.vb-av>div{flex:1}.vb-av b{display:block}.vb-av small{color:var(--mu)}.vb-av-i{font-size:26px}.vb-av-x{all:unset;cursor:pointer;font-size:22px;padding:0 6px;color:var(--mu)}' +
     '@keyframes vbav{from{transform:translateY(-12px);opacity:0}to{transform:none;opacity:1}}@media(prefers-reduced-motion:reduce){.vb-av{animation:none}}' +
-    '.vb-avcfg{margin-bottom:14px}' +
+    '.vb-mods{display:grid;gap:0}.vb-mod{display:flex;align-items:center;gap:14px;padding:14px 4px;border-top:1px solid var(--bd);cursor:pointer}.vb-mod:first-child{border-top:0}.vb-mi{font-size:22px;width:30px;text-align:center}.vb-mt{flex:1;display:flex;flex-direction:column}.vb-mt small{color:var(--mu)}' +
+    '.vb-sw{position:relative;width:46px;height:26px;flex:none}.vb-sw input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}.vb-sw i{position:absolute;inset:0;border-radius:99px;background:#c9cec4;transition:.2s}.vb-sw i::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.2)}.vb-sw input:checked+i{background:var(--ac)}.vb-sw input:checked+i::after{transform:translateX(20px)}.vb-sw input:focus-visible+i{outline:3px solid var(--ac);outline-offset:2px}' +
+    'body:not(.pub) .side .foot{display:none}#nav .dev-firma{display:none}#vbUser{margin-top:auto;display:grid;gap:10px;padding-top:12px}.vb-uc{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--bd);border-radius:14px}.vb-av{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:var(--ac);color:var(--ac-ink,#0B0E09);flex:none}' +
+    'html[data-tema="claro"] .vb-av{color:#fff}.vb-un{flex:1;display:flex;flex-direction:column;min-width:0}.vb-un b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vb-un small{color:var(--mu);font-size:12px}.vb-ub{all:unset;cursor:pointer;font-size:18px;padding:6px;border-radius:8px;color:var(--mu)}.vb-ub:hover{background:var(--s2)}' +
+    '.vb-dev{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--mu);padding:0 4px}.vb-dev b{color:var(--tx)}.vb-dev a{text-decoration:none;font-size:18px}' +
+    '#vbTop{display:flex;align-items:center;gap:10px;margin-right:12px;white-space:nowrap}#vbTop b{font-size:16px}.vb-badge{font-size:11px;font-weight:800;padding:3px 9px;border-radius:99px;background:rgba(31,138,112,.12);color:var(--ac)}html[data-tema="oscuro"] .vb-badge{background:rgba(168,230,0,.14)}@media(max-width:899px){#vbTop{display:none}}' +
+    '@media(min-width:900px){body:not(.pub) .app{grid-template-columns:260px 1fr}.top .search{min-width:260px;flex:1;max-width:520px}}body:not(.pub) .nav a{min-height:44px;font-size:15px}.vb-tb{position:relative;display:grid;place-items:center;width:40px;height:40px;border-radius:12px;border:1px solid var(--bd);text-decoration:none;font-size:18px;color:var(--tx);flex:none}.vb-tb:hover{background:var(--s2)}.vb-tb i{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;padding:0 4px;border-radius:99px;background:#d93636;color:#fff;font:800 11px/18px Manrope,sans-serif;font-style:normal;text-align:center}' +
+    '@media(max-width:899px){#vbUser{display:none!important}#vbPub{display:none}}' +
+    '.vb-avcfg{margin-bottom:14px}.vb-hu-eq{margin-bottom:14px}.vb-big{min-height:54px;font-size:17px;padding:0 22px}' +
     '.vb-hoy{margin:0 0 16px}.vb-hg{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}.vb-k{display:flex;flex-direction:column;gap:2px;padding:16px;border-radius:18px;border:1px solid var(--bd);background:var(--s1);color:var(--tx);text-decoration:none}' +
     '.vb-k small{color:var(--mu);font-weight:600}.vb-k b{font-size:1.7rem;letter-spacing:-.02em;color:var(--ac)}.vb-k span{font-size:12.5px;color:var(--mu)}a.vb-k:hover{border-color:var(--ac)}';
   d.head.appendChild(css);
 
   /* ---------- enganche ---------- */
-  engancharInicio(); engancharSol();
-  CM.afterRender = (function (prev) { return function (r) { if (prev) prev(r); try { engancharInicio(); engancharSol(); iconos(); } catch (e) { /* nada */ } }; })(CM.afterRender);
-  var raf = 0; new MutationObserver(function () { if (raf) return; raf = requestAnimationFrame(function () { raf = 0; try { iconos(); } catch (e) { /* nada */ } }); }).observe(d.body, { childList: true, subtree: true });
+  engancharInicio(); engancharSol(); engancharPersonal();
+  CM.afterRender = (function (prev) { return function (r) { if (prev) prev(r); try { engancharInicio(); engancharSol(); engancharPersonal(); iconos(); lateral(); } catch (e) { /* nada */ } }; })(CM.afterRender);
+  var raf = 0; new MutationObserver(function () { if (raf) return; raf = requestAnimationFrame(function () { raf = 0; try { iconos(); lateral(); } catch (e) { /* nada */ } }); }).observe(d.body, { childList: true, subtree: true });
 })(window);

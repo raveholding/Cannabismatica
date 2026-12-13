@@ -5,7 +5,12 @@ Adelante está el **menú público** (REPROCANN, talleres, cursos, servicios, cl
 
 Sitio: https://raveholding.github.io/Cannabismatica/
 
-## Novedades (2026-12-13) · Esencia de Vincular Business y solicitudes al instante
+## Novedades (2026-12-13)
+
+- Pantalla **Módulos** (Sistema → Módulos): prender y apagar cada módulo con interruptores, como en Vincular Business. No borra datos.
+- Barra lateral y de arriba con el diseño VB: tarjeta del usuario abajo (iniciales, nombre, rol y salir), «Desarrollado por Vincular Business», nombre de la fundación arriba y acceso al menú público.
+- **Fichaje del equipo con huella** (Personal y fichaje → Terminal): registrar la huella de cada empleado con su consentimiento y «Fichar con huella». El agente se instala una sola vez y arranca solo con Windows.
+ · Esencia de Vincular Business y solicitudes al instante
 Sin tocar datos ni quitar funciones (`js/m-vb.js`, más ajustes en `js/app.js` y `js/m-movil.js`):
 - **Solicitudes del menú público al instante**: el sistema revisa la nube cada 20 s aunque esté minimizado o en otra pestaña, y apenas se vuelve a la pestaña. Antes sólo revisaba con la pestaña a la vista, por eso una solicitud podía tardar 40 minutos en aparecer.
 - **Aviso como el de las transferencias de VB**: en pantalla, con sonido, en voz alta y con notificación del navegador. Se configura (y se prueba) en Solicitudes.

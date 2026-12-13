@@ -57,7 +57,7 @@
   function yymm() { var h = CM.hoy(); return h.slice(2, 4) + h.slice(5, 7); }
 
   /* ---------- navegación y ruteo ---------- */
-  var MOD_DE_VISTA = { dispensa: 'dispensaciones', paciente: 'pacientes', 'cajas-cerradas': 'cerradas', 'cajas-tr': 'caja', kiosco: 'personal', 'menu-publico': 'menu', solicitudes: 'pacientes' };
+  var MOD_DE_VISTA = { dispensa: 'dispensaciones', paciente: 'pacientes', 'cajas-cerradas': 'cerradas', 'cajas-tr': 'caja', kiosco: 'personal', 'menu-publico': 'menu', solicitudes: 'pacientes', modulos: 'ajustes' };
   function modDe(v) { return MOD_DE_VISTA[v] || v; }
   /* ¿la organización apagó este módulo? Hasta el 2026-12-05 el formulario de módulos guardaba sin querer «apagados»
      Dispensaciones y Pacientes (tenían dos casilleros con el mismo nombre): esos dos valores viejos no se toman en cuenta
