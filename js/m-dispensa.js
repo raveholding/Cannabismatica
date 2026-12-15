@@ -11,7 +11,7 @@
   var ST = { dni: '', pq: '', lines: [], medio: 'efectivo', q: '', prod: '', sel: -1 };
   CM.dispensaST = ST;
   var FK = [{ n: 1, l: 'Efectivo', a: 'medio', m: 'efectivo' }, { n: 2, l: 'Transfer.', a: 'medio', m: 'transferencia' }, { n: 3, l: 'Mercado Pago', a: 'medio', m: 'mercadopago' }, { n: 4, l: 'Débito', a: 'medio', m: 'debito' },
-    { n: 5, l: 'Crédito', a: 'medio', m: 'credito' }, { n: 6, l: 'Promociones', a: 'promos' }, { n: 7, l: 'Borrar op.', a: 'vaciar' }, { n: 8, l: 'Paciente', a: 'pac' },
+    { n: 5, l: 'Crédito', a: 'medio', m: 'credito' }, { n: 6, l: 'Promociones', a: 'promos' }, { n: 7, l: 'Borrar op.', a: 'vaciar' }, { n: 8, l: 'Paciente ☝', a: 'pac' },
     { n: 9, l: 'Cantidad', a: 'cant' }, { n: 10, l: 'Quitar renglón', a: 'del' }, { n: 11, l: 'Buscar', a: 'buscar' }, { n: 12, l: 'Dispensar', a: 'ok', gold: 1 }];
   var ICO = { flores: '🌿', aceite: '💧', comestible: '🍪', crema: '🧴' };
   var COL = ['#efe9ff', '#e8f6ef', '#fff2dc', '#e6f0fb', '#fbe7ef', '#e0f4f4', '#f3ece2', '#eef0f4'];
@@ -41,12 +41,49 @@
   }
   function calc(r) { var l = CM.lote(r.lote); return CM.calcAporte(CM.sugLote(l), r.cant, l, ''); }
   function total() { return ST.lines.reduce(function (a, r) { return a + calc(r).total; }, 0); }
+  function huOn() { return !!(CM.huella && CM.huella.activa && CM.huella.activa() && CM.huellaIdentificar); }
   function pacHtml() {
     var p = ST.dni ? CM.paciente(ST.dni) : null, e = p ? CM.estadoRep(p.reprocann) : null;
     var est = e ? { valido: 'REPROCANN vigente', vencido: 'REPROCANN vencido', tramite: 'REPROCANN en trámite', sin: 'Sin REPROCANN' }[e.k] || e.k : '';
-    return '<label class="dz-lb" for="dzPac">Paciente (F8)</label><input class="in" id="dzPac" placeholder="Nombre, legajo, DNI, CUIT o CUIL" value="' + esc(p ? p.nombre : ST.pq) + '" autocomplete="off">' +
-      (CM.huellaIdentificar ? '<div class="row" style="margin:6px 0 0"><button type="button" class="btn sm" data-act="dz-huella">☝ Identificar con huella</button><span class="hint" data-dz-hu aria-live="polite"></span></div>' : '') + '<p class="hint" id="dzPacH" aria-live="polite">' + (p ? '<b>' + esc(CM.idTxt ? CM.idTxt(p) : 'DNI ' + p.dni) + '</b> · <span class="pill ' + (e.k === 'valido' ? 'p-ok' : e.k === 'vencido' || e.k === 'sin' ? 'p-bad' : 'p-warn') + '">' + esc(est) + '</span>' : 'Escribí y apretá Enter para buscar al paciente.') + '</p>';
+    var hu = huOn() ? '<div class="dz-hurow"><button type="button" class="btn pri dz-hu" data-act="dz-huella">☝ Identificar con huella <small>F8</small></button><span class="hint" data-dz-hu aria-live="polite">' + (CM.huella.listo && CM.huella.listo() ? 'o apoyá el dedo en el lector' : 'El lector no está listo en esta PC: buscalo por nombre') + '</span></div>' : '';
+    return '<label class="dz-lb" for="dzPac">Paciente' + (hu ? '' : ' (F8)') + '</label>' + hu +
+      '<div class="dz-pw"><input class="in" id="dzPac" placeholder="' + (hu ? 'o escribí nombre, legajo o documento' : 'Nombre, legajo, DNI, CUIT o CUIL') + '" value="' + esc(p ? p.nombre : ST.pq) + '" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="dzPacL" aria-expanded="false">' +
+      '<div id="dzPacL" class="dz-pl" role="listbox" aria-label="Pacientes que coinciden" hidden></div></div>' +
+      '<p class="hint" id="dzPacH" aria-live="polite">' + (p ? '<b>' + esc(CM.idTxt ? CM.idTxt(p) : 'DNI ' + p.dni) + '</b> · <span class="pill ' + (e.k === 'valido' ? 'p-ok' : e.k === 'vencido' || e.k === 'sin' ? 'p-bad' : 'p-warn') + '">' + esc(est) + '</span>' : 'Escribí y elegí al paciente de la lista.') + '</p>';
   }
+  /* búsqueda en vivo: cada palabra puede estar en cualquier parte del nombre, el legajo o el documento */
+  function pacsQue(q) {
+    q = String(q || '').trim(); if (!q) return [];
+    var w = CM.norm(q).split(/\s+/).filter(Boolean), dq = CM.soloDigitos(q), soloNum = /^[\d.\-\s]+$/.test(q), db = CM.db.pacientes || {};
+    return Object.keys(db).map(function (k) { return db[k]; }).filter(function (p) {
+      if (!p || p.baja) return false;
+      if (soloNum) { var dc = CM.docPac ? CM.docPac(p) : null; return dq.length >= 2 && (String(p.dni).indexOf(dq) === 0 || !!(dc && dc.num.indexOf(dq) === 0)); }
+      var t = CM.norm([p.nombre, p.leg || ''].join(' '));
+      return w.every(function (x) { return t.indexOf(x) >= 0; });
+    }).sort(function (a, b) { var na = CM.norm(a.nombre), nb = CM.norm(b.nombre), w0 = w[0] || ''; return (nb.indexOf(w0) === 0) - (na.indexOf(w0) === 0) || na.localeCompare(nb, 'es'); }).slice(0, 8);
+  }
+  var PL = { L: [], i: -1 };
+  function pacLista(inp) {
+    var box = d.getElementById('dzPacL'); if (!box) return;
+    PL.L = pacsQue(inp.value); PL.i = PL.L.length ? 0 : -1;
+    if (!inp.value.trim()) { box.hidden = true; box.innerHTML = ''; inp.setAttribute('aria-expanded', 'false'); return; }
+    box.innerHTML = PL.L.length ? PL.L.map(function (p, i) {
+      var e = CM.estadoRep(p.reprocann);
+      return '<button type="button" role="option" id="dzPo' + i + '" class="dz-po' + (i === PL.i ? ' on' : '') + '" aria-selected="' + (i === PL.i) + '" data-act="dz-pac-sel" data-dni="' + esc(p.dni) + '"><b>' + esc(p.nombre) + '</b><small>' + esc(CM.idTxt ? CM.idTxt(p) : 'DNI ' + p.dni) + (p.leg ? ' · ' + esc(p.leg) : '') + '</small><span class="pill ' + (e.k === 'valido' ? 'p-ok' : e.k === 'tramite' ? 'p-warn' : 'p-bad') + '">' + esc({ valido: 'Vigente', vencido: 'Vencido', tramite: 'En trámite', sin: 'Sin REPROCANN' }[e.k] || e.k) + '</span></button>';
+    }).join('') : '<p class="hint" style="margin:8px 10px">No hay pacientes con ese dato. Si es nuevo, crealo en Pacientes.</p>';
+    box.hidden = false; inp.setAttribute('aria-expanded', 'true'); if (PL.i >= 0) inp.setAttribute('aria-activedescendant', 'dzPo' + PL.i);
+  }
+  function pacMarca(inp) {
+    Array.prototype.forEach.call(d.querySelectorAll('#dzPacL .dz-po'), function (b, i) { b.classList.toggle('on', i === PL.i); b.setAttribute('aria-selected', String(i === PL.i)); if (i === PL.i && b.scrollIntoView) b.scrollIntoView({ block: 'nearest' }); });
+    if (PL.i >= 0) inp.setAttribute('aria-activedescendant', 'dzPo' + PL.i);
+  }
+  function elegirPac(dni) {
+    var p = CM.paciente(dni); if (!p) return;
+    ST.dni = p.dni; ST.pq = ''; PL.L = []; refrescar();
+    var q = d.getElementById('dzQ'); if (q && g.matchMedia('(min-width:900px)').matches) q.focus();
+  }
+  CM.acts['dz-pac-sel'] = function (t) { elegirPac(t.getAttribute('data-dni')); };
+  d.addEventListener('click', function (e) { var b = d.getElementById('dzPacL'); if (b && !b.hidden && !e.target.closest('.dz-pw')) { b.hidden = true; var i = d.getElementById('dzPac'); if (i) i.setAttribute('aria-expanded', 'false'); } });
   function ticket() {
     var L = ST.lines; if (ST.sel >= L.length) ST.sel = L.length - 1;
     return '<section class="card dz-tk"><div class="row sp"><h2 style="margin:0;font-size:1.1rem">Dispensa</h2><span class="hint">' + L.length + ' producto' + (L.length === 1 ? '' : 's') + '</span></div>' + pacHtml() +
@@ -61,7 +98,11 @@
       '<label class="dz-lb" for="dzObs">Observación</label><textarea class="in" id="dzObs" data-dzx="obs" style="min-height:56px" placeholder="Obligatoria si el REPROCANN está en trámite, sin cargar o se supera el tope">' + esc(ST.obs || '') + '</textarea></div>' +
       '<div class="row sp dz-tot"><span>Donación sugerida</span><b>' + money(total()) + '</b></div><p class="hint" style="margin:0 0 8px">Medio: <b>' + esc(CM.MEDIOS[ST.medio] || ST.medio) + '</b> · la donación es voluntaria y se puede cambiar al confirmar.</p>' +
       '<button type="button" class="btn pri dz-go" data-act="dz-ok"' + (L.length ? '' : ' disabled') + '>Dispensar (F12)</button>' +
-      '<div class="row" style="margin-top:8px"><button type="button" class="btn" data-act="dz-vaciar"' + (L.length ? '' : ' disabled') + '>Borrar operación (F7)</button><button type="button" class="btn" data-act="promos">Promociones (F6)</button></div></section>';
+      '<div class="row" style="margin-top:8px"><button type="button" class="btn" data-act="dz-vaciar"' + (L.length ? '' : ' disabled') + '>Borrar operación (F7)</button><button type="button" class="btn" data-act="promos">Promociones (F6)</button></div>' +
+      '<div class="dz-ex" role="group" aria-label="Pausa, caja y calculadora"><button type="button" class="btn sm" data-act="dz-pausa" title="Alt + E"' + (L.length ? '' : ' disabled') + '>⏸ Pausar <kbd>Alt+E</kbd></button>' +
+      '<button type="button" class="btn sm' + (pausas().length ? ' on' : '') + '" data-act="dz-pausas" title="Alt + R"' + (pausas().length ? '' : ' disabled') + '>▶ En pausa (' + pausas().length + ') <kbd>Alt+R</kbd></button>' +
+      '<button type="button" class="btn sm" data-act="caja-mov" data-tipo="ingreso">＋ Ingreso</button><button type="button" class="btn sm" data-act="caja-mov" data-tipo="egreso">− Egreso</button>' +
+      (CM.calcBtn ? CM.calcBtn() : '') + '</div></section>';
   }
   function bar() {
     return '<div class="dz-bar" role="toolbar" aria-label="Atajos de teclado F1 a F12">' + FK.map(function (k) {
@@ -98,6 +139,64 @@
     refrescar();
   }
   CM.acts['dz-add'] = function (t) { agregar(t.getAttribute('data-id')); };
+  /* ---------- dispensa en pausa (como «Ticket en espera» de Almacén RAVE): no toca stock ni caja hasta dispensar ---------- */
+  var PK = 'vbong_dz_pausa';
+  function pausas() { try { var a = JSON.parse(localStorage.getItem(PK) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  function guardarP(a) { try { localStorage.setItem(PK, JSON.stringify(a.slice(-30))); } catch (e) { /* sin almacenamiento */ } }
+  function limpiar() { ST.lines = []; ST.dni = ''; ST.pq = ''; ST.indic = ''; ST.obs = ''; ST.sel = -1; }
+  CM.dzPausas = pausas;
+  CM.dzPausar = function (nota) {
+    if (!ST.lines.length) return { err: 'No hay nada para poner en pausa.' };
+    var a = pausas(), n = 1; try { n = (+localStorage.getItem(PK + '_n') || 0) + 1; localStorage.setItem(PK + '_n', String(n)); } catch (e) { n = a.length + 1; }
+    var p = ST.dni ? CM.paciente(ST.dni) : null;
+    var h = { id: 'P' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), n: 'P-' + n, ts: new Date().toISOString(), dni: ST.dni || '', nom: p ? p.nombre : (ST.pq || ''), leg: p ? (p.leg || '') : '',
+      lines: ST.lines.map(function (r) { return { lote: r.lote, cant: r.cant }; }), medio: ST.medio, indic: ST.indic || '', obs: ST.obs || '', user: CM.db.cfg.operador || '', nota: nota || '', total: total() };
+    a.push(h); guardarP(a);
+    CM.audit('Dispensa en pausa', h.n + ' · ' + (h.leg ? 'legajo ' + h.leg : 'sin paciente') + ' · ' + h.lines.length + ' producto(s)' + (nota === 'huella' ? ' · al identificar otro paciente con huella' : ''));
+    limpiar(); if (enDz()) refrescar();
+    CM.toast('Dispensa ' + h.n + ' en pausa. Retomala con Alt + R.');
+    return { h: h };
+  };
+  function retomar(id) {
+    var h = pausas().filter(function (x) { return x.id === id; })[0]; if (!h) return CM.toast('Esa dispensa ya no está en pausa.', true);
+    if (ST.lines.length) { var r = CM.dzPausar('cambio'); if (r.err) return; }
+    guardarP(pausas().filter(function (x) { return x.id !== id; }));
+    var falt = [];
+    ST.lines = h.lines.filter(function (r) {
+      var l = CM.lote(r.lote), st = l ? CM.stockLote(r.lote) : 0;
+      if (!l || st <= 0) { falt.push((l ? l.nombre : r.lote) + ' sin stock'); return false; }
+      if (r.cant > st) { r.cant = st; falt.push(l.nombre + ' ajustado a ' + cantTxt(st, l)); }
+      return true;
+    });
+    ST.dni = h.dni && CM.paciente(h.dni) ? h.dni : ''; ST.pq = ST.dni ? '' : (h.nom || ''); ST.medio = h.medio || 'efectivo'; ST.indic = h.indic || ''; ST.obs = h.obs || ''; ST.sel = -1;
+    CM.audit('Dispensa retomada', h.n + (h.leg ? ' · legajo ' + h.leg : ''));
+    if (CM.modal.isOpen()) CM.modal.close(true);
+    if (enDz()) refrescar(); else g.location.hash = '#/dispensa';
+    CM.toast('Dispensa ' + h.n + ' retomada' + (falt.length ? '. Atención: ' + falt.join(', ') : '') + '.', !!falt.length);
+  }
+  CM.acts['dz-pausa'] = function () { var r = CM.dzPausar(''); if (r.err) CM.toast(r.err, true); };
+  CM.acts['dz-retomar'] = function (t) { retomar(t.getAttribute('data-id')); };
+  CM.acts['dz-descartar'] = function (t) {
+    var id = t.getAttribute('data-id'), h = pausas().filter(function (x) { return x.id === id; })[0]; if (!h) return;
+    guardarP(pausas().filter(function (x) { return x.id !== id; }));
+    CM.audit('Dispensa en pausa descartada', h.n + (h.leg ? ' · legajo ' + h.leg : '') + ' · nunca se dispensó: no hay stock ni dinero que devolver');
+    CM.toast('Dispensa ' + h.n + ' descartada.'); if (pausas().length) CM.acts['dz-pausas'](); else { CM.modal.close(true); if (enDz()) refrescar(); }
+  };
+  CM.acts['dz-pausas'] = function () {
+    var L = pausas().slice().reverse();
+    if (!L.length) return CM.toast('No hay dispensas en pausa.', true);
+    CM.modal.open({ title: 'Dispensas en pausa', wide: true, body: '<p class="hint" style="margin:0">Quedan en esta computadora. No descuentan stock ni entran a la caja hasta que se dispensan.</p>' +
+      '<div class="tw"><table><thead><tr><th>N.º</th><th>Hora</th><th>Paciente</th><th class="n">Productos</th><th class="n">Donación sug.</th><th>Usuario</th><th></th></tr></thead><tbody>' + L.map(function (h) {
+        return '<tr><td><b>' + esc(h.n) + '</b></td><td>' + esc(CM.fmtFH ? CM.fmtFH(h.ts) : h.ts) + '</td><td>' + esc(h.nom || '—') + '</td><td class="n">' + h.lines.length + '</td><td class="n">' + esc(money(h.total || 0)) + '</td><td>' + esc(h.user || '') + '</td>' +
+          '<td><div class="acts"><button class="btn sm pri" data-act="dz-retomar" data-id="' + esc(h.id) + '">Retomar</button><button class="btn sm" data-act="dz-descartar" data-id="' + esc(h.id) + '">Descartar</button></div></td></tr>';
+      }).join('') + '</tbody></table></div>', footer: '<button class="btn" type="button" data-act="modal-close">Cerrar</button>' });
+  };
+  d.addEventListener('keydown', function (e) {
+    if (!e.altKey || e.ctrlKey || e.metaKey || !enDz() || (CM.modal && CM.modal.isOpen())) return;
+    var k = (e.key || '').toLowerCase();
+    if (k === 'e' || e.code === 'KeyE') { e.preventDefault(); CM.acts['dz-pausa'](); }
+    else if (k === 'r' || e.code === 'KeyR') { e.preventDefault(); CM.acts['dz-pausas'](); }
+  });
   CM.acts['dz-del'] = function (t) { ST.lines.splice(+t.getAttribute('data-i'), 1); refrescar(); };
   CM.acts['dz-sel'] = function (t) { ST.sel = +t.getAttribute('data-i'); Array.prototype.forEach.call(d.querySelectorAll('.dz-l'), function (x, i) { x.classList.toggle('sel', i === ST.sel); }); };
   CM.acts['dz-combo'] = function (t) {
@@ -115,7 +214,7 @@
   d.addEventListener('input', function (e) {
     var t = e.target; if (!t) return;
     if (t.id === 'dzQ') { ST.q = t.value; var g2 = d.getElementById('dzList'); if (g2) g2.innerHTML = grilla(); }
-    if (t.id === 'dzPac') { ST.pq = t.value; ST.dni = ''; }
+    if (t.id === 'dzPac') { ST.pq = t.value; ST.dni = ''; var h = d.getElementById('dzPacH'); if (h) h.textContent = 'Escribí y elegí al paciente de la lista.'; pacLista(t); }
   });
   d.addEventListener('change', function (e) {
     var t = e.target; if (!t || !t.hasAttribute('data-dzc')) return;
@@ -129,12 +228,15 @@
   });
   function buscarPac() {
     var i = d.getElementById('dzPac'); if (!i || !i.value.trim()) return false;
-    var p = CM.resolverPac(i.value); if (p) { ST.dni = p.dni; ST.pq = ''; refrescar(); return true; }
+    var p = CM.resolverPac(i.value) || (pacsQue(i.value).length === 1 ? pacsQue(i.value)[0] : null); if (p) { ST.dni = p.dni; ST.pq = ''; refrescar(); return true; }
+    if (pacsQue(i.value).length > 1) { CM.toast('Hay varios pacientes con ese dato: elegí el correcto de la lista.', true); pacLista(i); return false; }
     CM.toast('No se encontró el paciente «' + i.value + '». Si todavía no está registrado, creá su ficha en Pacientes.', true); return false;
   }
   d.addEventListener('keydown', function (e) {
+    if (e.target && e.target.id === 'dzPac' && PL.L.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); PL.i = (PL.i + (e.key === 'ArrowDown' ? 1 : -1) + PL.L.length) % PL.L.length; pacMarca(e.target); return; }
+    if (e.target && e.target.id === 'dzPac' && e.key === 'Escape') { var bx = d.getElementById('dzPacL'); if (bx && !bx.hidden) { e.preventDefault(); e.stopPropagation(); bx.hidden = true; e.target.setAttribute('aria-expanded', 'false'); } return; }
     if (e.key !== 'Enter' || !e.target) return;
-    if (e.target.id === 'dzPac') { e.preventDefault(); buscarPac(); return; }
+    if (e.target.id === 'dzPac') { e.preventDefault(); if (PL.L.length && PL.i >= 0) elegirPac(PL.L[PL.i].dni); else buscarPac(); return; }
     if (e.target.id !== 'dzQ') return; e.preventDefault();
     var q = e.target.value.trim(); if (!q) return;
     var ex = lotesOk().filter(function (l) { return l.id.toLowerCase() === q.toLowerCase() || (l.codigo && l.codigo === q.replace(/\s+/g, '')); })[0], l = lista();
@@ -164,12 +266,16 @@
   CM.acts['dz-ok'] = confirmar;
   CM.acts['dz-huella'] = function (t) {
     if (t.dataset.busy) return; t.dataset.busy = '1'; t.disabled = true;
-    CM.huellaIdentificar({ caja: d.querySelector('[data-dz-hu]') }).then(function (p) { if (p && p.dni) { ST.dni = p.dni; ST.pq = ''; refrescar(); } }, function (e) { delete t.dataset.busy; t.disabled = false; if (e && e.message) CM.toast(e.message, true); });
+    CM.huellaIdentificar({ caja: d.querySelector('[data-dz-hu]') }).then(function (p) {
+      delete t.dataset.busy; t.disabled = false;
+      if (p && p.dni && !p.sinLegajo) { if (ST.lines.length && ST.dni && ST.dni !== p.dni && CM.dzPausar) CM.dzPausar('huella'); ST.dni = p.dni; ST.pq = ''; refrescar(); CM.toast('☝ Paciente identificado: ' + p.nombre + '.'); }
+      else { CM.toast(p && p.sinLegajo ? 'La huella no está en un legajo activo. Buscalo por nombre o documento.' : 'No se encontró esa huella. Buscalo por nombre, legajo o documento.', true); var i = d.getElementById('dzPac'); if (i) i.focus(); }
+    }, function (e) { delete t.dataset.busy; t.disabled = false; if (e && e.message && e.message !== 'Cancelado.') CM.toast(e.message, true); var i = d.getElementById('dzPac'); if (i) i.focus(); });
   };
   var DO = {
     medio: function (k) { ST.medio = k.m; refrescar(); if (ST.lines.length && ST.dni) confirmar(); else CM.toast('Medio elegido: ' + CM.MEDIOS[k.m] + '.'); },
     promos: function () { if (CM.acts.promos) CM.acts.promos(); }, vaciar: function () { CM.acts['dz-vaciar'](); },
-    pac: function () { var i = d.getElementById('dzPac'); if (i) { i.focus(); i.select(); } },
+    pac: function () { if (huOn() && CM.huella.listo && CM.huella.listo()) { var b = d.querySelector('[data-act="dz-huella"]'); if (b) return CM.acts['dz-huella'](b); } var i = d.getElementById('dzPac'); if (i) { i.focus(); i.select(); } },
     cant: function () { var n = ST.lines.length; if (!n) return CM.toast('Agregá un lote primero.', true); var i = d.getElementById('dzc' + (ST.sel >= 0 ? ST.sel : n - 1)); if (i) { i.focus(); i.select(); } },
     del: function () { var n = ST.lines.length; if (!n) return; ST.lines.splice(ST.sel >= 0 && ST.sel < n ? ST.sel : n - 1, 1); ST.sel = -1; refrescar(); },
     buscar: function () { var i = d.getElementById('dzQ'); if (i) { i.focus(); i.select(); } }, ok: confirmar
@@ -201,6 +307,11 @@
     '.dz-q{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}.dz-q label{font-size:.75rem;color:var(--mu);display:flex;flex-direction:column;gap:2px}.dz-q input{text-align:right;font-size:.95rem;padding-left:6px;padding-right:6px;min-width:0}.dz-q input[readonly]{opacity:.85}' +
     '.dz-cb{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.dz-cb .btn.on{border-color:var(--ac);box-shadow:inset 0 0 0 1px var(--ac)}.dz-pr{margin:6px 0 0}' +
     '.dz-tot{margin-top:12px;font-size:1.1rem}.dz-tot b{font-size:1.8rem}.dz-go{width:100%;min-height:56px;font-size:1.1rem;justify-content:center}.dz-mob{display:none}' +
+    '.dz-hurow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px}.dz-hu{min-height:52px;font-size:1rem}.dz-hu small{opacity:.75;font-weight:600}' +
+    '.dz-pw{position:relative}.dz-pl{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:20;background:var(--s1);border:1px solid var(--bd2);border-radius:12px;box-shadow:var(--sh);max-height:340px;overflow:auto}' +
+    '.dz-po{display:grid;grid-template-columns:1fr auto;gap:0 8px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--bd);background:none;padding:9px 12px;cursor:pointer;color:var(--tx);font:inherit}.dz-po:last-child{border-bottom:0}' +
+    '.dz-po b{grid-column:1}.dz-po small{grid-column:1;color:var(--mu)}.dz-po .pill{grid-column:2;grid-row:1/3;align-self:center}.dz-po.on,.dz-po:hover{background:var(--s3)}' +
+    '.dz-ex{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;padding-top:10px;border-top:1px dashed var(--bd)}.dz-ex .btn.on{border-color:var(--ac);color:var(--ac)}.dz-ex kbd{font:600 .68rem/1 ui-monospace,Menlo,Consolas,monospace;padding:.15rem .35rem;border-radius:6px;border:1px solid var(--bd2);color:var(--mu)}.dz-ex .vbk-btn{margin-left:0;min-height:40px}' +
     '@media(max-width:1100px){.dz-bar{grid-template-columns:repeat(6,minmax(0,1fr))}.dz{grid-template-columns:1fr}.dz-b{position:static}}' +
     '@media(max-width:900px){.dz-bar{position:static}.dz-mob{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:60;background:var(--s1);border-top:1px solid var(--bd);padding:10px 14px calc(10px + env(safe-area-inset-bottom));align-items:center;justify-content:space-between;gap:12px}' +
     '.dz-mob b{display:block;font-size:1.4rem}.dz-mob .btn{min-width:140px;min-height:48px;justify-content:center}body:has(.dz-mob) #main{padding-bottom:90px}}' +

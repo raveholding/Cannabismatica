@@ -108,7 +108,7 @@
   CM.carpetaLegajoHtml = function (p) {
     var u = carpetaUrl(p), modo = CM.driveModo(), oper = CM.can('pacientes', 'oper'), admin = CM.can('pacientes', 'admin');
     var estado = modo === 'servidor' ? '<span class="pill p-ok">Drive automático (servidor)</span>' : modo === 'verificando' ? '<span class="pill p-info">Verificando Drive…</span>' : modo === 'navegador' ? (drv() && drv().conectado() ? '<span class="pill p-ok">Drive conectado</span>' : '<span class="pill">Drive sin conectar</span>') : '<span class="pill p-warn">Drive pendiente de configuración</span>';
-    var h = '<section class="card drive" style="margin-top:14px"><div class="row sp"><div class="t">' + CM.icon('drive') + '<div><h3 style="margin:0">Carpeta del legajo · ' + esc(p.leg || '—') + '</h3><span class="hint">Una sola carpeta por legajo: ' + esc(CM.nombreCarpetaLegajo(p)) + '</span></div></div>' + estado + '</div>';
+    var h = '<section class="card drive" id="carpetaLegajo" tabindex="-1" style="margin-top:14px"><div class="row sp"><div class="t">' + CM.icon('drive') + '<div><h3 style="margin:0">Carpeta del legajo · ' + esc(p.leg || '—') + '</h3><span class="hint">Una sola carpeta por legajo: ' + esc(CM.nombreCarpetaLegajo(p)) + '</span></div></div>' + estado + '</div>';
     if (u) {
       h += '<div class="row" style="margin-top:10px"><a class="btn pri" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + CM.icon('link') + 'Abrir carpeta del legajo</a><button class="btn sm" data-act="copiar" data-v="' + esc(u) + '">' + CM.icon('copy') + 'Copiar enlace</button></div>';
     } else if (p.drive1 === EJEMPLO) {

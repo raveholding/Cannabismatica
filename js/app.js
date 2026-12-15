@@ -260,7 +260,7 @@
   function carpetaLegajo(p) {
     if (CM.carpetaLegajoHtml) return CM.carpetaLegajoHtml(p); // m-docs.js: una carpeta + documentos y escaneos
     var u1 = p.drive1, u2 = p.drive2, conf = !!(CM.db.ong && CM.db.ong.driveClientId), oper = CM.can('pacientes', 'oper');
-    var h = '<section class="card drive" style="margin-top:14px"><div class="t">' + CM.icon('drive') + '<div><h3 style="margin:0">Carpeta del legajo · ' + esc(p.leg || '—') + '</h3><span class="hint">Documentos, imágenes, notas, recetas y estudios de este paciente. Una sola carpeta por legajo.</span></div></div>';
+    var h = '<section class="card drive" id="carpetaLegajo" tabindex="-1" style="margin-top:14px"><div class="t">' + CM.icon('drive') + '<div><h3 style="margin:0">Carpeta del legajo · ' + esc(p.leg || '—') + '</h3><span class="hint">Documentos, imágenes, notas, recetas y estudios de este paciente. Una sola carpeta por legajo.</span></div></div>';
     if (u1 || u2) {
       if (u1) h += enlaceFila(u1, 1, p, '');
       if (u2) h += enlaceFila(u2, 2, p, 'Carpeta de historial clínico (vinculada antes)');
@@ -300,7 +300,7 @@
       '<div class="row" style="margin-top:16px"><button class="btn pri" data-act="ux-f1" data-dni="' + esc(dni) + '">🌿 Dispensar (F1)</button>' +
       '<button class="btn" data-act="aporte" data-dni="' + esc(dni) + '">' + CM.icon('heart') + 'Registrar donación voluntaria</button>' +
       '<button class="btn" data-act="seguimiento" data-dni="' + esc(dni) + '">' + CM.icon('clip') + 'Seguimiento médico</button>' +
-      '<button class="btn" data-act="historia" data-dni="' + esc(dni) + '">' + CM.icon('doc') + (p.historiaCompleta ? 'Editar historia clínica' : 'Completar historia clínica') + '</button></div></section>';
+      '<button class="btn" data-act="historia" data-dni="' + esc(dni) + '">' + CM.icon('doc') + (p.historiaCompleta ? 'Editar historia clínica' : 'Completar historia clínica') + '</button><button class="btn" data-act="ir-carpeta">' + CM.icon('drive') + 'Carpeta del legajo</button></div></section>';
 
     var drives = carpetaLegajo(p) + (CM.legajoFormsHtml ? CM.legajoFormsHtml(p) : '');
 

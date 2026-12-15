@@ -55,7 +55,7 @@ with sync_playwright() as pw:
     p.goto(U + '#/inicio'); p.wait_for_timeout(400)
     t = p.locator('#main').inner_text()
     chk('Donaciones voluntarias del mes' not in t and 'Dispensaciones por día' not in t and 'Pacientes en el sistema' not in t, 'sin permiso de Dashboard el Inicio no muestra el resumen')
-    chk('Buscar paciente' in t and 'Alertas' in t, 'el Inicio sigue con el buscador y las alertas')
+    chk('buscar paciente' in t.lower() and 'alertas' in t.lower(), 'el Inicio sigue con el buscador y las alertas')
     chk(p.locator('#nav a[href="#/dashboard"]').count() == 0, 'el menú no muestra Dashboard')
     p.goto(U + '#/dashboard'); p.wait_for_timeout(300)
     chk('Sin permiso' in p.locator('#main').inner_text(), 'entrar por dirección a #/dashboard dice «Sin permiso»')

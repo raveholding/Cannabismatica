@@ -36,7 +36,7 @@ import (
 	"time"
 )
 
-const version = "1.1.0 (2026-12-05)"
+const version = "1.2.0 (2026-12-15)"
 
 type Config struct {
 	Puerto   int      `json:"puerto"`
@@ -107,6 +107,7 @@ func cargar() {
 			log.Println("no se pudieron abrir las plantillas (¿otro usuario de Windows?):", err)
 		}
 	}
+	cargarLlave()
 	for _, p := range plant {
 		if t, err := base64.StdEncoding.DecodeString(p.Tpl); err == nil {
 			lector.Cargar(p.Fid, t)
@@ -201,7 +202,7 @@ func estadoPublico() map[string]interface{} {
 	mu.Unlock()
 	m := map[string]interface{}{
 		"agente": "vbong-huellas", "version": version, "equipo": cfg.Equipo, "sdk": lector.SDK(), "lector": lector.Conectado(),
-		"modelo": lector.Nombre(), "info": lector.Info(), "emparejado": len(clave) == 32, "plantillas": n, "ocupado": tr, "simulado": sim != nil,
+		"modelo": lector.Nombre(), "info": lector.Info(), "emparejado": len(clave) == 32, "plantillas": n, "ocupado": tr, "simulado": sim != nil, "llave": llaveHuella(), "compartir": true,
 	}
 	if dt, es := lector.(interface{ Detalle() map[string]interface{} }); es {
 		for k, v := range dt.Detalle() {
@@ -335,7 +336,10 @@ func enrolar(t *Trabajo, ref, dedo string) {
 	poner(t, func(t *Trabajo) {
 		t.Estado = "listo"
 		t.Mensaje = "Huella registrada"
-		t.Resultado = map[string]interface{}{"ref": ref, "hash": p.Hash, "dedo": dedo, "equipo": cfg.Equipo, "ts": p.Ts}
+		t.Resultado = map[string]interface{}{"ref": ref, "hash": p.Hash, "dedo": dedo, "equipo": cfg.Equipo, "ts": p.Ts, "llave": llaveHuella()}
+		if sb, err := cerrarSobre(ref, p); err == nil {
+			t.Resultado["sobre"] = sb
+		}
 	})
 }
 
@@ -404,7 +408,7 @@ func manejar(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "falta el origen", http.StatusForbidden)
 		return
 	}
-	cuerpo, err := io.ReadAll(io.LimitReader(r.Body, 8192))
+	cuerpo, err := io.ReadAll(io.LimitReader(r.Body, 262144))
 	if err != nil {
 		http.Error(w, "cuerpo", http.StatusBadRequest)
 		return
@@ -465,9 +469,14 @@ func manejar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var q struct {
-		Ref  string `json:"ref"`
-		Dedo string `json:"dedo"`
-		ID   string `json:"id"`
+		Ref    string   `json:"ref"`
+		Dedo   string   `json:"dedo"`
+		ID     string   `json:"id"`
+		Codigo string   `json:"codigo"`
+		Refs   []string `json:"refs"`
+		Items  []struct {
+			Ref, Hash, Dedo, Ts, Sobre string
+		} `json:"items"`
 	}
 	json.Unmarshal(cuerpo, &q)
 	switch r.URL.Path {
@@ -543,6 +552,60 @@ func manejar(w http.ResponseWriter, r *http.Request) {
 		}
 		mu.Unlock()
 		responder(w, nonce, 200, map[string]interface{}{"ok": true, "refs": l})
+	case "/llave/crear": // crea la llave de la ONG (si ya hay, devuelve la misma)
+		mu.Lock()
+		var err error
+		if len(llaveOrg) != 32 {
+			err = ponerLlave(azar(16))
+		}
+		c, h := llaveCod, llaveHuella()
+		mu.Unlock()
+		if err != nil {
+			responder(w, nonce, 500, map[string]interface{}{"ok": false, "error": "No se pudo guardar la llave."})
+			return
+		}
+		responder(w, nonce, 200, map[string]interface{}{"ok": true, "codigo": c, "llave": h})
+	case "/llave/poner": // escribe en esta PC la llave creada en otra
+		crudo, err := crudoDe(q.Codigo)
+		if err != nil {
+			responder(w, nonce, 400, map[string]interface{}{"ok": false, "error": err.Error()})
+			return
+		}
+		mu.Lock()
+		err = ponerLlave(crudo)
+		h := llaveHuella()
+		mu.Unlock()
+		if err != nil {
+			responder(w, nonce, 500, map[string]interface{}{"ok": false, "error": "No se pudo guardar la llave."})
+			return
+		}
+		responder(w, nonce, 200, map[string]interface{}{"ok": true, "llave": h})
+	case "/exportar": // sobres cifrados de las plantillas pedidas
+		out := map[string]interface{}{}
+		mu.Lock()
+		for _, ref := range q.Refs {
+			if p, hay := plant[ref]; hay {
+				if sb, err := cerrarSobre(ref, p); err == nil {
+					out[ref] = map[string]string{"sobre": sb, "hash": p.Hash, "dedo": p.Dedo, "ts": p.Ts}
+				}
+			}
+		}
+		mu.Unlock()
+		responder(w, nonce, 200, map[string]interface{}{"ok": true, "llave": llaveHuella(), "sobres": out})
+	case "/importar":
+		res := map[string]string{}
+		for _, it := range q.Items {
+			ok, err := importar(it.Ref, it.Hash, it.Dedo, it.Ts, it.Sobre)
+			switch {
+			case err != nil:
+				res[it.Ref] = "error: " + err.Error()
+			case ok:
+				res[it.Ref] = "cargada"
+			default:
+				res[it.Ref] = "ya estaba"
+			}
+		}
+		responder(w, nonce, 200, map[string]interface{}{"ok": true, "resultado": res})
 	case "/sim/dedo":
 		if sim == nil {
 			http.NotFound(w, r)

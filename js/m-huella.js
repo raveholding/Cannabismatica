@@ -12,11 +12,12 @@
 (function (g) {
   'use strict';
   var CM = g.CM, esc = CM.esc, U = CM.U, fl = U.fl;
-  var LS = 'vbong_huella_par', VERSION_CONS = 'H1-2026-11-21';
+  var LS = 'vbong_huella_par', VERSION_CONS = 'H2-2026-12-15';
   var CONSENT = 'Acepto que la ONG registre una plantilla de mi huella digital (no la imagen) sólo para identificarme al retirar mi tratamiento. ' +
-    'La plantilla queda cifrada en la computadora del lector y no se comparte con terceros. Puedo pedir que se borre cuando quiera, ' +
+    'La plantilla queda cifrada con una llave que sólo tienen los lectores de la ONG y se guarda así, cifrada, en el sistema de la ONG para que me reconozcan en cualquiera de sus computadoras; nadie más puede leerla y no se comparte con terceros. Puedo pedir que se borre cuando quiera, ' +
     'y siempre puedo identificarme con mi nombre, legajo o documento.';
   var H = CM.huella = { st: null, ts: 0, buscando: false };
+  H.VERSION_CONS = VERSION_CONS; H.CONSENT = CONSENT; H.par = function () { return par(); }; H.txtEstado = function () { return txtEstado(); };
   function cfg() { var c = CM.db.cfg.huella; return c && typeof c === 'object' ? c : {}; }
   function activa() { return !!cfg().on; }
   H.activa = activa;
@@ -135,7 +136,7 @@
       (s ? '' : diagnostico()) + (s ? sdkAviso(s) : '') +
       '<details style="margin-top:12px"' + (s ? '' : ' open') + '><summary><b>Cómo se instala (una sola vez por PC)</b></summary><ol class="hint" style="margin:8px 0 0;padding-left:20px">' +
       '<li>Enchufá el lector y instalá el software oficial de ZKTeco («ZKFinger SDK for Windows» o el driver del ZK9500) desde <a href="https://www.zkteco.com/en/ZKFingerSDKforWindows/ZKFinger-SDK-for-Windows" target="_blank" rel="noopener noreferrer">zkteco.com</a>.</li>' +
-      '<li>Descargá en la misma carpeta el <a href="descargas/vbong-huellas.exe?v=110" download>agente del lector</a> (Windows de 64 bits; <a href="descargas/vbong-huellas-32bits.exe?v=110" download>32 bits</a>) y el <a href="descargas/Instalar%20agente%20de%20huellas.cmd?v=110" download>instalador</a>. Ejecutá el instalador: copia el agente a tu usuario y lo deja arrancando solo con Windows (no pide administrador). Windows puede avisar que el programa no está firmado: «Más información» → «Ejecutar de todas formas».</li>' +
+      '<li>Descargá en la misma carpeta el <a href="descargas/vbong-huellas.exe?v=120" download>agente del lector</a> (Windows de 64 bits; <a href="descargas/vbong-huellas-32bits.exe?v=120" download>32 bits</a>) y el <a href="descargas/Instalar%20agente%20de%20huellas.cmd?v=110" download>instalador</a>. Ejecutá el instalador: copia el agente a tu usuario y lo deja arrancando solo con Windows (no pide administrador). Windows puede avisar que el programa no está firmado: «Más información» → «Ejecutar de todas formas».</li>' +
       '<li>Volvé a esta pantalla: el lector aparece solo. Tocá «Emparejar este navegador», mirá el código que aparece en la PC y escribilo acá. Si el navegador pregunta si el sitio puede acceder a dispositivos de la red local, respondé «Permitir».</li></ol></details></section>';
     return h;
   }
@@ -149,15 +150,15 @@
       return P.query({ name: nombres[i] }).then(function (r) { return r.state; }, function () { return prob(i + 1); });
     })(0).then(function (st) { H.permiso = st || ''; return H.permiso; });
   };
-  var AG_VER = '1.1.0';
+  var AG_VER = '1.2.0';
   function verMenor(a, b) { a = String(a || '0').split(/[ .]/); b = b.split('.'); for (var i = 0; i < 3; i++) { var x = +a[i] || 0, y = +b[i] || 0; if (x !== y) return x < y; } return false; }
   function sdkAviso(s) {
     var viejo = verMenor(s.version, AG_VER), h = '';
-    if (viejo && !s.sdk) h += '<div class="note warn" style="margin-top:14px"><b>Actualizá el agente del lector (versión ' + AG_VER + ').</b> La versión nueva busca el software de ZKTeco en todas las carpetas donde suele instalarse y explica qué falta. Descargá de nuevo el <a href="descargas/vbong-huellas.exe?v=110" download>agente</a> y el <a href="descargas/Instalar%20agente%20de%20huellas.cmd?v=110" download>instalador</a> en la misma carpeta y ejecutá el instalador: cierra la versión anterior y la reemplaza (las huellas guardadas no se tocan).</div>';
+    if (viejo && !s.sdk) h += '<div class="note warn" style="margin-top:14px"><b>Actualizá el agente del lector (versión ' + AG_VER + ').</b> La versión nueva busca el software de ZKTeco en todas las carpetas donde suele instalarse y explica qué falta. Descargá de nuevo el <a href="descargas/vbong-huellas.exe?v=120" download>agente</a> y el <a href="descargas/Instalar%20agente%20de%20huellas.cmd?v=110" download>instalador</a> en la misma carpeta y ejecutá el instalador: cierra la versión anterior y la reemplaza (las huellas guardadas no se tocan).</div>';
     if (!s.sdk && s.sdkDetalle) {
       var arq = /bits: descarg/.test(s.sdkDetalle), otro = s.bits === 64 ? '32bits' : '';
       h += '<div class="note ' + (/^Buscando/.test(s.sdkDetalle) ? 'info' : 'bad') + '" style="margin-top:14px"><b>Software de ZKTeco:</b> ' + esc(s.sdkDetalle) +
-        (arq ? '<br>Guardá en una carpeta nueva el <a href="descargas/vbong-huellas' + (otro ? '-32bits' : '') + '.exe?v=110" download>agente de ' + (otro ? '32' : '64') + ' bits</a> y el <a href="descargas/Instalar%20agente%20de%20huellas.cmd?v=110" download>instalador</a> (sólo esos dos archivos) y ejecutá el instalador.' : '') + '</div>';
+        (arq ? '<br>Guardá en una carpeta nueva el <a href="descargas/vbong-huellas' + (otro ? '-32bits' : '') + '.exe?v=120" download>agente de ' + (otro ? '32' : '64') + ' bits</a> y el <a href="descargas/Instalar%20agente%20de%20huellas.cmd?v=110" download>instalador</a> (sólo esos dos archivos) y ejecutá el instalador.' : '') + '</div>';
     }
     if (!s.sdk && !viejo && !(s.sdkDetalle && /^Buscando|bits: descarg/.test(s.sdkDetalle))) h += '<p class="hint" style="margin:8px 0 0">El instalador correcto es <b>«ZKFinger SDK for Windows»</b> (en la página de ZKTeco: Soporte → Descargas → SDK). El driver del lector solo no trae la biblioteca <code>libzkfp.dll</code> que usa el sistema. Después de instalarlo, reiniciá la PC.</p>';
     if (s.sdk && !s.lector) h += '<div class="note warn" style="margin-top:14px">El software de ZKTeco está listo' + (s.sdkRuta ? ' (' + esc(s.sdkRuta) + ')' : '') + ', pero no se ve el lector. Desenchufalo y volvé a enchufarlo (mejor directo a la PC, sin alargues ni hubs) y esperá unos segundos.</div>';
@@ -287,6 +288,7 @@
       var antes = p.huella;
       if (antes) (p.huellaHist = p.huellaHist || []).push({ ts: new Date().toISOString(), user: CM.db.cfg.operador, accion: 'reemplazada', hash: antes.hash, equipo: antes.equipo });
       p.huella = { ref: ref, hash: r.hash, dedo: dedo, ts: r.ts || new Date().toISOString(), user: CM.db.cfg.operador, equipo: r.equipo || '', consent: cons };
+      if (r.sobre && r.llave) { p.huella.sobre = r.sobre; p.huella.llave = r.llave; } /* cifrada: sólo la abren los lectores de la ONG */
       CM.audit('Huella registrada', 'Legajo ' + (p.leg || '—') + ' · ' + dedo + ' · equipo ' + (r.equipo || '') + ' · consentimiento ' + VERSION_CONS);
       CM.save(); CM.modal.close(true); CM.render(); CM.toast('Huella registrada en el legajo.');
     }, function (e) {

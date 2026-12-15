@@ -244,7 +244,7 @@
   };
 
   /* ---------- Fichaje del equipo con huella (confirmado por la fundación el 2026-12-13) ---------- */
-  var CONS_EMP = 'Autorizo a la fundación a registrar mi huella digital sólo para marcar mi entrada y salida. Se guarda cifrada en la PC del lector (nunca la imagen) y puedo pedir que se borre cuando quiera.';
+  var CONS_EMP = 'Autorizo a la fundación a registrar mi huella digital sólo para marcar mi entrada y salida. Se guarda cifrada con una llave que sólo tienen los lectores de la fundación, para que me reconozcan en cualquiera de sus computadoras (nunca la imagen) y puedo pedir que se borre cuando quiera.';
   var DEDOS = ['Índice derecho', 'Índice izquierdo', 'Pulgar derecho', 'Pulgar izquierdo', 'Mayor derecho', 'Mayor izquierdo'];
   function HU() { return CM.huella || null; }
   function huOn() { var h = HU(); return !!(h && h.activa && h.activa()); }
@@ -284,7 +284,7 @@
     lectura('Registrar huella', 'Apoyá el dedo en el lector (1 de 3)');
     h.pedir('/enrolar', { ref: ref, dedo: dedo }).then(function (j) { return h.esperar(j.trabajo, prog); }).then(function (r) {
       if (r.ref !== ref) throw new Error('El lector devolvió un resultado inesperado.');
-      e.huella = { ref: ref, hash: r.hash || '', dedo: dedo, ts: r.ts || new Date().toISOString(), user: CM.db.cfg.operador, equipo: r.equipo || '', consent: { ts: new Date().toISOString(), texto: 'v1' } };
+      e.huella = { ref: ref, hash: r.hash || '', dedo: dedo, ts: r.ts || new Date().toISOString(), user: CM.db.cfg.operador, equipo: r.equipo || '', consent: { ts: new Date().toISOString(), texto: 'v2' } }; if (r.sobre && r.llave) { e.huella.sobre = r.sobre; e.huella.llave = r.llave; }
       CM.audit('Huella del empleado registrada', nomE(e) + ' · ' + dedo + ' · equipo ' + (r.equipo || '')); CM.save(); CM.modal.close(true); CM.render(); CM.toast('Huella registrada. Ya puede fichar con el dedo.');
     }, function (er) {
       CM.modal.close(true);
