@@ -18,12 +18,12 @@
      TEMA
      ================================================================= */
   var LS = 'cmv3_tema', mq = g.matchMedia ? g.matchMedia('(prefers-color-scheme: dark)') : null;
-  CM.temaPref = function () { try { var v = g.cmPref ? g.cmPref.get(LS) : g.localStorage.getItem(LS); return v === 'oscuro' || v === 'sistema' ? v : 'claro'; } catch (e) { return 'claro'; } };   /* sin elección: claro, como siempre */
-  CM.temaAplicar = function () { var p = CM.temaPref(), t = p === 'sistema' ? (mq && mq.matches ? 'oscuro' : 'claro') : p; d.documentElement.setAttribute('data-tema', t); var b = d.getElementById('btnTema'); if (b) { b.innerHTML = iconTema(p) + '<span>' + { claro: 'Claro', oscuro: 'Oscuro', sistema: 'Sistema' }[p] + '</span>'; b.setAttribute('aria-label', 'Tema: ' + p + '. Cambiar'); } return t; };
+  CM.temaPref = function () { try { var v = g.cmPref ? g.cmPref.get(LS) : g.localStorage.getItem(LS); if (v === 'sistema') return mq && mq.matches ? 'oscuro' : 'claro'; return v === 'oscuro' ? 'oscuro' : 'claro'; } catch (e) { return 'claro'; } };   /* sin elección: claro, como siempre · el modo «sistema» se retiró: queda el que se veía */
+  CM.temaAplicar = function () { var p = CM.temaPref(), t = p === 'sistema' ? (mq && mq.matches ? 'oscuro' : 'claro') : p; d.documentElement.setAttribute('data-tema', t); var b = d.getElementById('btnTema'); if (b) { b.innerHTML = iconTema(p); b.setAttribute('aria-label', 'Tema ' + p + '. Pasar a ' + (p === 'oscuro' ? 'claro' : 'oscuro')); b.title = p === 'oscuro' ? 'Pasar a tema claro' : 'Pasar a tema oscuro'; } return t; };
   CM.temaPoner = function (v) { try { if (g.cmPref) g.cmPref.set(LS, v); else g.localStorage.setItem(LS, v); } catch (e) { /* sin almacenamiento */ } CM.temaAplicar(); };
   if (mq && mq.addEventListener) mq.addEventListener('change', function () { if (CM.temaPref() === 'sistema') CM.temaAplicar(); });
   function iconTema(p) { return '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + (p === 'oscuro' ? '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/>' : p === 'claro' ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>' : '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>') + '</svg>'; }
-  CM.acts['tema-ciclo'] = function () { var o = ['claro', 'oscuro', 'sistema'], p = CM.temaPref(); CM.temaPoner(o[(o.indexOf(p) + 1) % 3]); CM.toast('Tema: ' + { claro: 'claro', oscuro: 'oscuro', sistema: 'el del sistema' }[CM.temaPref()] + '.'); };
+  CM.acts['tema-ciclo'] = function () { CM.temaPoner(CM.temaPref() === 'oscuro' ? 'claro' : 'oscuro'); CM.toast('Tema ' + CM.temaPref() + '.'); };
   CM.acts['tema-set'] = function (t) { CM.temaPoner(t.getAttribute('data-v')); render(); };
 
   /* barra superior: buscar, avisos y tema */
@@ -214,8 +214,8 @@
   var vAj = VIEWS.ajustes;
   if (vAj) VIEWS.ajustes = function () {
     var h = vAj.apply(this, arguments), p = CM.temaPref();
-    var card = '<section class="card" style="margin-top:14px" id="uxApar"><h2>Apariencia</h2><p class="hint" style="margin:4px 0 10px">Se guarda en este equipo: cada computadora o celular puede tener el suyo. «Sistema» sigue el modo del equipo.</p><div class="tabs" role="group" aria-label="Tema">' +
-      [['claro', 'Claro'], ['oscuro', 'Oscuro'], ['sistema', 'Sistema']].map(function (x) { return '<button type="button" data-act="tema-set" data-v="' + x[0] + '" aria-pressed="' + (p === x[0]) + '">' + iconTema(x[0]) + esc(x[1]) + '</button>'; }).join('') + '</div><p class="hint" style="margin:10px 0 0">Atajos: <kbd>Ctrl</kbd> + <kbd>K</kbd> busca en todo el sistema; tocando el encabezado de una tabla se ordena.</p></section>';
+    var card = '<section class="card" style="margin-top:14px" id="uxApar"><h2>Apariencia</h2><p class="hint" style="margin:4px 0 10px">Se guarda en este equipo: cada computadora o celular puede tener el suyo.</p><div class="tabs" role="group" aria-label="Tema">' +
+      [['claro', 'Claro'], ['oscuro', 'Oscuro']].map(function (x) { return '<button type="button" data-act="tema-set" data-v="' + x[0] + '" aria-pressed="' + (p === x[0]) + '">' + iconTema(x[0]) + esc(x[1]) + '</button>'; }).join('') + '</div><p class="hint" style="margin:10px 0 0">Atajos: <kbd>Ctrl</kbd> + <kbd>K</kbd> busca en todo el sistema; tocando el encabezado de una tabla se ordena.</p></section>';
     var i = h.indexOf('<form class="card f" data-form="cfg-mods"');
     return i > 0 ? h.slice(0, i) + card + h.slice(i) : h + card;
   };
