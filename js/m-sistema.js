@@ -129,7 +129,7 @@
   document.addEventListener('change', function (ev) {
     if (ev.target.id === 'pfDoc') { CM.per2.doc = ev.target.value; render(); } else if (ev.target.id === 'pfAn') { CM.per2.ancho = ev.target.value; render(); }
   });
-  CM.acts['tk-print'] = function () { CM.imprimir('<pre class="tk tkp tk' + CM.per2.ancho + '">' + esc(ticketTexto(CM.per2.doc, +CM.per2.ancho)) + '</pre>'); };
+  CM.acts['tk-print'] = function () { CM.imprimir(CM.ticketHtml ? CM.ticketHtml(ticketTexto(CM.per2.doc, +CM.per2.ancho), +CM.per2.ancho) : '<pre class="tk tkp tk' + CM.per2.ancho + '">' + esc(ticketTexto(CM.per2.doc, +CM.per2.ancho)) + '</pre>'); };
 
   /* ===================================================================
      IMPORTAR / EXPORTAR

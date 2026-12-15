@@ -17,9 +17,11 @@
   function centro(t, w) { t = String(t); if (t.length >= w) return t; var n = Math.floor((w - t.length) / 2); return new Array(n + 1).join(' ') + t; }
   function partir(t, w) { var out = [], l = ''; String(t || '').split(/\s+/).forEach(function (p) { if ((l + ' ' + p).trim().length > w) { if (l) out.push(l); l = p; } else l = (l + ' ' + p).trim(); }); if (l) out.push(l); return out; }
   function cabecera(w) {
-    var o = CM.db.ong || {}, L = [];
+    var o = CM.db.ong || {}, L = [], sa = CM.sucursalActual ? CM.sucursalActual() : null, dom = (sa && sa.domicilio) || o.domicilio;
     partir(String(o.nombre || 'Fundación').toUpperCase(), w).forEach(function (x) { L.push(centro(x, w)); });
-    if (o.domicilio) partir(o.domicilio, w).forEach(function (x) { L.push(centro(x, w)); });
+    if (sa) L.push(centro('Sucursal ' + sa.nombre, w));
+    if (dom) partir(dom, w).forEach(function (x) { L.push(centro(x, w)); });
+    if (sa && sa.tel) L.push(centro('Tel. ' + sa.tel, w));
     if (o.cuit) L.push(centro('CUIT ' + o.cuit, w));
     if (o.condicionIva && !/a confirmar/i.test(o.condicionIva)) L.push(centro(o.condicionIva, w));
     if (o.instagram) L.push(centro(o.instagram, w));

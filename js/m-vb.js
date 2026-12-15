@@ -14,7 +14,7 @@
 
   /* ---------- íconos de VB en el menú ---------- */
   /* los mismos íconos de la demo de ONG de Vincular Business */
-  var EMO = { inicio: '📊', dispensa: '🌿', pacientes: '👥', reprocann: '🛡️', dispensaciones: '🧾', solicitudes: '📥', aportes: '💚', caja: '💵', 'cajas-tr': '🔁', cierre: '🔒', 'cajas-cerradas': '🗄️', cultivo: '🌱', trazabilidad: '📦', inventario: '🗃️',
+  var EMO = { inicio: '📊', dispensa: '🌿', pacientes: '👥', reprocann: '🛡️', dispensaciones: '🧾', solicitudes: '📥', aportes: '💚', caja: '💵', 'cajas-tr': '🔁', 'cajas-suc': '🏬', cierre: '🔒', 'cajas-cerradas': '🗄️', cultivo: '🌱', trazabilidad: '📦', inventario: '🗃️',
     personal: '👔', tareas: '🗂️', fidelizacion: '⭐', 'menu-publico': '🌐', dashboard: '📈', auditoria: '🕵️', ajustes: '⚙️', usuarios: '🔐', nube: '☁️', perifericos: '🖨️', integraciones: '🔗', importexport: '🔄', modulos: '🧩' };
   CM.VB_EMO = EMO;
   function iconos() {

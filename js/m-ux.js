@@ -40,9 +40,9 @@
   /* =================================================================
      MENÚ AGRUPADO: Gestión de caja con pestañas
      ================================================================= */
-  var GRUPO_CAJA = [['caja', 'Caja actual', 'caja'], ['cajas-tr', 'Cajas y traspasos', 'caja'], ['cierre', 'Arqueo y cierre', 'cierre'], ['cajas-cerradas', 'Cajas cerradas', 'cerradas']];
+  var GRUPO_CAJA = [['caja', 'Caja actual', 'caja'], ['cajas-tr', 'Cajas y traspasos', 'caja'], ['cajas-suc', 'Cajas y sucursales', 'caja'], ['cierre', 'Arqueo y cierre', 'cierre'], ['cajas-cerradas', 'Cajas cerradas', 'cerradas']];
   (function () {
-    var N = CM.NAV, quitar = { 'cajas-tr': 1, cierre: 1, 'cajas-cerradas': 1 };
+    var N = CM.NAV, quitar = { 'cajas-tr': 1, 'cajas-suc': 1, cierre: 1, 'cajas-cerradas': 1 };
     for (var i = N.length - 1; i >= 0; i--) if (quitar[N[i][0]]) N.splice(i, 1);
     N.forEach(function (n) { if (n[0] === 'caja') n[1] = 'Gestión de caja'; });
   })();
@@ -52,6 +52,7 @@
   function tabsCaja(cur) {
     return '<div class="tabs ux-grp" role="tablist" aria-label="Gestión de caja">' + GRUPO_CAJA.filter(function (x) { return !CM.can || CM.can(x[2], 'ver'); }).map(function (x) { return '<a role="tab" href="#/' + x[0] + '" aria-selected="' + (x[0] === cur) + '"' + (x[0] === cur ? ' aria-current="page"' : '') + '>' + esc(x[1]) + '</a>'; }).join('') + '</div>';
   }
+  CM.tabsCaja = tabsCaja;
   GRUPO_CAJA.forEach(function (x) { var v0 = VIEWS[x[0]]; if (!v0) return; VIEWS[x[0]] = function () { return tabsCaja(x[0]) + v0.apply(this, arguments); }; });
 
   /* =================================================================

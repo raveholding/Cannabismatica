@@ -185,7 +185,10 @@ legend{padding:0 8px;color:var(--ac);font-weight:600;font-size:14px}
   body.printing .app,body.printing .toast,body.printing .ov,body.printing .credits,body.printing .skip{display:none !important}
   body.printing #printArea{display:block !important}
   .doc{padding:0;max-width:none}
-  @page{margin:12mm}
+  /* margen 0: así el navegador no agrega la dirección de la web ni la fecha arriba y abajo; el margen lo da el contenido */
+  @page{margin:0}
+  body.printing #printArea{padding:12mm;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+  body.printing #printArea:has(.tkh),body.printing #printArea:has(pre.tk),body.printing #printArea:has(#etqPage){padding:0}
 }
 
 /* responsive */

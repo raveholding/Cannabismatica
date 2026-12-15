@@ -350,7 +350,7 @@
   };
   CM.acts['cu-print'] = function (t) {
     var c = CM.cultivo(t.getAttribute('data-id')); if (!c || !CM.need('cultivo', 'ver')) return;
-    var regs = CM.cultivoRegs(c.id), hojas = Math.max(1, Math.ceil(regs.length / HOJA)), out = '<style>@page{size:letter landscape;margin:10mm}.cp{page-break-after:always;font-size:11px}.cp:last-child{page-break-after:auto}.cp table{width:100%;border-collapse:collapse}.cp th,.cp td{border:1px solid #111;padding:3px 4px;height:20px;color:#111}.cp th{background:#eee}</style>';
+    var regs = CM.cultivoRegs(c.id), hojas = Math.max(1, Math.ceil(regs.length / HOJA)), out = '<style>@page{size:letter landscape;margin:0}.cp{page-break-after:always;font-size:11px}.cp:last-child{page-break-after:auto}.cp table{width:100%;border-collapse:collapse}.cp th,.cp td{border:1px solid #111;padding:3px 4px;height:20px;color:#111}.cp th{background:#eee}</style>';
     for (var h = 0; h < hojas; h++) {
       var filas = '';
       for (var i = 0; i < HOJA; i++) {

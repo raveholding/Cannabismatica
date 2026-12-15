@@ -51,9 +51,40 @@
     return Promise.reject(new Error('Conexión no soportada'));
   }
   /* imprime texto plano: por la térmica si está conectada; si no, con el diálogo del navegador */
+  /* ticket para imprimir desde el navegador: el mismo texto de la térmica, pero armado como un ticket de verdad
+     (encabezado centrado, renglones con el importe a la derecha, separadores, letra proporcional al papel). */
+  CM.ticketHtml = function (texto, ancho) {
+    ancho = +ancho === 58 ? 58 : 80;
+    var L = String(texto || '').split('\n'), s0 = -1;
+    for (var i = 0; i < L.length; i++) if (/^\s*[-=_]{6,}\s*$/.test(L[i])) { s0 = i; break; }
+    var out = L.map(function (l, i) {
+      var t = l.replace(/\s+$/, ''); if (!t.trim()) return '<div class="sp"></div>';
+      if (/^\s*[-=_]{6,}$/.test(t)) return '<hr>';
+      var lead = t.length - t.replace(/^\s+/, '').length, body = t.trim(), cab = s0 < 0 ? i === 0 : i < s0;
+      var m = cab ? null : /^(.*\S)\s{2,}(\S.*)$/.exec(body), c = [];
+      if (cab || (lead >= 3 && !m)) c.push('c');
+      if (i === 0) c.push('n');
+      if (lead === 2 && !cab) c.push('in');
+      var izq = m ? m[1] : body;
+      if (/[A-ZÁÉÍÓÚÑ]{4}/.test(izq) && izq === izq.toUpperCase()) c.push('b');
+      return m ? '<div class="r ' + c.join(' ') + '"><span>' + esc(m[1]) + '</span><b>' + esc(m[2]) + '</b></div>' : '<div class="' + c.join(' ') + '">' + esc(body) + '</div>';
+    });
+    return '<div class="tkh tkh' + ancho + '">' + out.join('') + '</div>';
+  };
+  (function () {
+    var d = g.document, st = d.createElement('style'); st.id = 'vb-tkh';
+    st.textContent = '.tkh{background:#fff;color:#111;font:9.5pt/1.38 Arial,Helvetica,sans-serif;margin:0 auto;padding:3mm 2mm 6mm;font-variant-numeric:tabular-nums;box-sizing:border-box}' +
+      '.tkh80{width:72mm}.tkh58{width:48mm;font-size:8.5pt}.tkh div{overflow-wrap:anywhere}.tkh .c{text-align:center}' +
+      '.tkh .n{font-size:12pt;font-weight:800;letter-spacing:.02em;line-height:1.2;margin-bottom:.8mm}.tkh58 .n{font-size:10.5pt}' +
+      '.tkh .b{font-weight:700}.tkh .in{padding-left:3mm;color:#333}.tkh .r{display:flex;justify-content:space-between;align-items:baseline;gap:3mm}' +
+      '.tkh .r span{min-width:0}.tkh .r b{white-space:nowrap;font-weight:600}.tkh .r.b b{font-weight:800;font-size:1.08em}' +
+      '.tkh hr{border:0;border-top:1px dashed #444;margin:1.6mm 0}.tkh .sp{height:1.6mm}' +
+      '@media screen{.tkh{box-shadow:0 2px 12px rgba(0,0,0,.25);border-radius:4px}}';
+    d.head.appendChild(st);
+  })();
   CM.ticketImprimir = function (titulo, texto) {
-    if (DEV.h) return enviar(CM.escposTexto(texto)).then(function () { CM.audit('Impresión', titulo + ' · ' + DEV.name); CM.save(); CM.toast('Enviado a ' + DEV.name + '.'); }, function (e) { CM.toast('No se pudo imprimir en la térmica: ' + (e.message || e) + '. Se abre la impresión del navegador.', true); CM.imprimir('<pre class="tk tkp tk' + CM.tkCfg().ancho + '">' + esc(texto) + '</pre>'); });
-    CM.imprimir('<pre class="tk tkp tk' + CM.tkCfg().ancho + '">' + esc(texto) + '</pre>');
+    if (DEV.h) return enviar(CM.escposTexto(texto)).then(function () { CM.audit('Impresión', titulo + ' · ' + DEV.name); CM.save(); CM.toast('Enviado a ' + DEV.name + '.'); }, function (e) { CM.toast('No se pudo imprimir en la térmica: ' + (e.message || e) + '. Se abre la impresión del navegador.', true); CM.imprimir(CM.ticketHtml(texto, CM.tkCfg().ancho)); });
+    CM.imprimir(CM.ticketHtml(texto, CM.tkCfg().ancho));
     return Promise.resolve();
   };
   CM.abrirCajon = function (motivo, silencioso) {

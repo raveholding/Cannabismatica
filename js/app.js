@@ -9,7 +9,7 @@
     ['inicio', 'Inicio', 'home', 'inicio'], ['dispensa', 'Dispensa', 'flask', 'dispensaciones'], ['pacientes', 'Pacientes', 'users', 'pacientes'], ['dispensaciones', 'Historial de dispensas', 'archive', 'dispensaciones'],
     ['aportes', 'Donaciones', 'heart', 'aportes'], ['reprocann', 'REPROCANN', 'shield', 'reprocann'], ['trazabilidad', 'Trazabilidad / Stock', 'chart', 'trazabilidad'],
     ['-', 'Gestión'],
-    ['dashboard', 'Dashboard', 'chart', 'dashboard'], ['caja', 'Caja', 'cash', 'caja'], ['cajas-tr', 'Cajas y traspasos', 'swap', 'caja'], ['cierre', 'Arqueo y cierre', 'lock', 'cierre'], ['cajas-cerradas', 'Cajas cerradas', 'archive', 'cerradas'],
+    ['dashboard', 'Dashboard', 'chart', 'dashboard'], ['caja', 'Caja', 'cash', 'caja'], ['cajas-tr', 'Cajas y traspasos', 'swap', 'caja'], ['cajas-suc', 'Cajas y sucursales', 'swap', 'caja'], ['cierre', 'Arqueo y cierre', 'lock', 'cierre'], ['cajas-cerradas', 'Cajas cerradas', 'archive', 'cerradas'],
     ['inventario', 'Inventario', 'box', 'inventario'], ['fidelizacion', 'Fidelización', 'star', 'fidelizacion'], ['personal', 'Personal y fichaje', 'clock', 'personal'], ['tareas', 'Tareas y organigrama', 'tasks', 'tareas'],
     ['-', 'Comunidad'],
     ['solicitudes', 'Solicitudes del menú', 'chat', 'pacientes'],
@@ -18,7 +18,7 @@
     ['nube', 'Nube', 'cloud', 'nube'], ['perifericos', 'Periféricos y ticket', 'plug', 'perifericos'], ['importexport', 'Importar / Exportar', 'swap', 'importexport'], ['integraciones', 'Integraciones', 'link', 'integraciones'],
     ['usuarios', 'Usuarios y permisos', 'key', 'usuarios'], ['auditoria', 'Auditoría', 'doc', 'auditoria'], ['ajustes', 'Configuración', 'gear', 'ajustes']
   ];
-  var TITULOS = CM.TITULOS = { inicio: 'Inicio', 'cajas-tr': 'Cajas y traspasos', solicitudes: 'Solicitudes del menú', pacientes: 'Pacientes', paciente: 'Ficha del paciente', dispensaciones: 'Dispensaciones', aportes: 'Donaciones voluntarias y Factura C', reprocann: 'REPROCANN', trazabilidad: 'Trazabilidad / Stock', ajustes: 'Configuración' };
+  var TITULOS = CM.TITULOS = { inicio: 'Inicio', 'cajas-tr': 'Cajas y traspasos', 'cajas-suc': 'Cajas y sucursales', solicitudes: 'Solicitudes del menú', pacientes: 'Pacientes', paciente: 'Ficha del paciente', dispensaciones: 'Dispensaciones', aportes: 'Donaciones voluntarias y Factura C', reprocann: 'REPROCANN', trazabilidad: 'Trazabilidad / Stock', ajustes: 'Configuración' };
 
   /* ---------- helpers de vista ---------- */
   function uTxt(u, n) {
@@ -57,7 +57,7 @@
   function yymm() { var h = CM.hoy(); return h.slice(2, 4) + h.slice(5, 7); }
 
   /* ---------- navegación y ruteo ---------- */
-  var MOD_DE_VISTA = { dispensa: 'dispensaciones', paciente: 'pacientes', 'cajas-cerradas': 'cerradas', 'cajas-tr': 'caja', kiosco: 'personal', 'menu-publico': 'menu', solicitudes: 'pacientes', modulos: 'ajustes' };
+  var MOD_DE_VISTA = { dispensa: 'dispensaciones', paciente: 'pacientes', 'cajas-cerradas': 'cerradas', 'cajas-tr': 'caja', 'cajas-suc': 'caja', kiosco: 'personal', 'menu-publico': 'menu', solicitudes: 'pacientes', modulos: 'ajustes' };
   function modDe(v) { return MOD_DE_VISTA[v] || v; }
   /* ¿la organización apagó este módulo? Hasta el 2026-12-05 el formulario de módulos guardaba sin querer «apagados»
      Dispensaciones y Pacientes (tenían dos casilleros con el mismo nombre): esos dos valores viejos no se toman en cuenta
