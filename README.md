@@ -5,6 +5,17 @@ Adelante está el **menú público** (REPROCANN, talleres, cursos, servicios, cl
 
 Sitio: https://raveholding.github.io/Cannabismatica/
 
+## Novedades (2026-12-19) · Venta de otros rubros (parafernalia)
+
+- **Rubros de venta** (Inventario → pestaña «Venta de otros rubros»): «Nuevo rubro de venta» (p. ej. **Parafernalia**) y «Nuevo producto» con **precio**, unidad, stock inicial, mínimo y código de barras opcional. Cada rubro tiene su **rubro financiero** en la caja (se crea solo «Venta · Parafernalia», o se elige uno existente).
+- **En la Dispensa** los productos aparecen como tarjetas 🛍️ y con un filtro por rubro (también por código de barras o búsqueda + Enter). Se venden **como cualquier producto de mostrador**: **no piden paciente**, descuentan el stock y entran a **la misma caja abierta** de la dispensa (un ingreso por rubro, con el medio elegido y el vuelto calculado). F12 «Cobrar venta». Ticket de venta opcional.
+- **Operación mixta** (cannabis + productos): F12 dispensa primero como siempre (con paciente, REPROCANN, tope, etc.) y enseguida abre el cobro de los productos.
+- **Anular venta** (con la caja todavía abierta): devuelve el stock y registra un egreso con el mismo rubro y motivo. En la caja reemplaza a «Corregir» para esos movimientos. «Ver» muestra el detalle de la venta.
+- **Cierre por rubro**: Caja, Arqueo y cierre, el detalle del cierre, la impresión A4 y el nuevo **«Ticket del cierre»** muestran los totales separados (🌿 Dispensa · 🛍️ Parafernalia · otros rubros). El sello del cierre no cambia: los totales se calculan de sus movimientos. (No hay mensaje de WhatsApp del cierre en este sistema.)
+- **Datos**: sin colecciones nuevas ni SQL. Rubros y productos son `irubros`/`insumos` con `venta`, `rf`, `precio` y `codigo`; el stock de cada producto va en `movs` con la clave `VTA:<id del producto>` (el servidor ya controla que no quede negativo); la venta es un ingreso en `cmovs` con `vta` (detalle) y la anulación un egreso con `vtaAnul`. Todo queda en la auditoría. Dinero en centavos.
+- **Permisos**: cobrar = Dispensa (operar) + Caja (operar); anular = Caja (editar); rubros y productos = Inventario (editar).
+- Sin rubros de venta cargados todo funciona exactamente como antes. Archivos: `js/m-venta.js` (nuevo), `js/m-dispensa.js`, `js/m-gestion.js`, `js/app.js`, `js/m-sistema.js`. Prueba: `t/e2e_venta_rubros_1219.py` (55 controles).
+
 ## Novedades (2026-12-13)
 
 - **Una sola Dispensa (F1)**: se quitó «Registrar dispensación»; el botón de arriba, F1, la ficha del paciente y Dispensaciones abren la Dispensa (con el paciente si venís de su ficha). La Dispensa tiene **Indicación / posología** y **Observación**; F12 confirma como siempre. Después de dispensar se ofrece **Imprimir ticket (opcional)**.

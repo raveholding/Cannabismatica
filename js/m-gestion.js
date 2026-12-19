@@ -40,11 +40,27 @@
     if (s <= min) return '<span class="pill p-warn">Stock bajo</span>';
     return '<span class="pill p-ok">Normal</span>';
   }
-  function stockIns(id) { var s = 0; CM.db.imovs.forEach(function (m) { if (m.ins === id) s += m.cant; }); return Math.round(s * 100) / 100; }
+  /* Venta de otros rubros (2026-12-19): un rubro de inventario marcado «de venta» (p. ej. Parafernalia) tiene productos con
+     precio que se venden en la Dispensa sin paciente. Su stock va en la colección «movs» con la clave «VTA:<id del producto>»
+     (así el servidor controla que no quede negativo, igual que los lotes); los insumos comunes siguen en «imovs». */
+  var VTA = CM.VTA = {
+    key: function (id) { return 'VTA:' + id; },
+    esRub: function (r) { return !!(r && r.venta); },
+    rubros: function () { return (CM.db.irubros || []).filter(function (r) { return r.venta; }); },
+    rubro: function (id) { return sel(CM.db.irubros || [], id); },
+    prod: function (id) { var x = sel(CM.db.insumos || [], id); return x && VTA.esRub(sel(CM.db.irubros || [], x.rubro)) ? x : null; },
+    prods: function (rid) { var rs = {}; VTA.rubros().forEach(function (r) { rs[r.id] = 1; }); return (CM.db.insumos || []).filter(function (x) { return rs[x.rubro] && (!rid || x.rubro === rid); }); },
+    stock: function (id) { var k = VTA.key(id), s = 0; (CM.db.movs || []).forEach(function (m) { if (m.lote === k) s += m.cant; }); return Math.round(s * 100) / 100; },
+    hay: function () { return VTA.rubros().length > 0; }
+  };
+  function esVta(x) { return !!(x && VTA.esRub(sel(CM.db.irubros, x.rubro))); }
+  function stockIns(id) { var x = sel(CM.db.insumos, id); if (esVta(x)) return VTA.stock(id); var s = 0; CM.db.imovs.forEach(function (m) { if (m.ins === id) s += m.cant; }); return Math.round(s * 100) / 100; }
+  CM.stockIns = stockIns;
   VIEWS.inventario = function () {
     var f = CM.inv, db = CM.db;
     var head = pageH('Inventario', 'Preparados por lote (trazables) e insumos y materiales de la fundación. Los ajustes no editan el stock: agregan un movimiento con motivo.');
-    var sec = tabs([['prep', 'Preparados (lotes)'], ['ins', 'Insumos y materiales']], f.sec, 'inv-sec');
+    var sec = tabs([['prep', 'Preparados (lotes)'], ['ins', 'Insumos y materiales'], ['vta', 'Venta de otros rubros' + (VTA.hay() ? ' <span class="pill p-mu">' + VTA.prods().filter(function (x) { return x.activo; }).length + '</span>' : '')]], f.sec, 'inv-sec');
+    if (f.sec === 'vta' && CM.vtaInventario) return head + sec + CM.vtaInventario();
     if (f.sec === 'prep') {
       var vivos = CM.lotesVivos(), cnt = { todos: vivos.length }, bajos = { todos: 0 };
       Object.keys(CM.PRODUCTOS).forEach(function (k) { cnt[k] = 0; bajos[k] = 0; });
@@ -59,9 +75,9 @@
         }).join('') + '</tbody></table></div>' : U.tablaVacia('No hay lotes en este rubro.')) + '</section>';
     }
     // insumos
-    var ir = db.irubros;
-    var its = [['todos', 'Todos <span class="pill p-mu">' + db.insumos.filter(function (x) { return x.activo; }).length + '</span>']].concat(ir.map(function (r) { return [r.id, '<span class="dot" style="background:' + esc(r.color) + '"></span>' + esc(r.n) + ' <span class="pill p-mu">' + db.insumos.filter(function (x) { return x.rubro === r.id && x.activo; }).length + '</span>']; }));
-    var items = db.insumos.filter(function (x) { return f.irub === 'todos' || x.rubro === f.irub; });
+    var ir = db.irubros.filter(function (r) { return !r.venta; }), insC = db.insumos.filter(function (x) { return !esVta(x); });
+    var its = [['todos', 'Todos <span class="pill p-mu">' + insC.filter(function (x) { return x.activo; }).length + '</span>']].concat(ir.map(function (r) { return [r.id, '<span class="dot" style="background:' + esc(r.color) + '"></span>' + esc(r.n) + ' <span class="pill p-mu">' + insC.filter(function (x) { return x.rubro === r.id && x.activo; }).length + '</span>']; }));
+    var items = insC.filter(function (x) { return f.irub === 'todos' || x.rubro === f.irub; });
     return head + sec + '<section class="card">' + tabs(its, f.irub, 'inv-irub') +
       '<div class="row" style="margin-bottom:12px"><button class="btn sm" data-act="ins-nuevo">' + CM.icon('plus') + 'Nuevo insumo</button><button class="btn sm" data-act="irub-nuevo">' + CM.icon('plus') + 'Nuevo rubro</button></div>' +
       (items.length ? '<div class="tw"><table><thead><tr><th>Insumo</th><th>Rubro</th><th class="n">Stock</th><th class="n">Mínimo</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>' + items.map(function (x) {
@@ -110,8 +126,14 @@
     } else {
       var x = sel(CM.db.insumos, e.id.value);
       if (signo < 0 && cant > stockIns(x.id)) return fail(f, 'cant', 'No puede quedar stock negativo.');
-      CM.db.imovs.push({ id: CM.nextId('IM'), ins: x.id, fecha: CM.hoy(), ts: new Date().toISOString(), cant: signo * cant, motivo: motivo, user: CM.db.cfg.operador });
-      CM.audit('Movimiento de insumo', x.n + ' · ' + (signo > 0 ? '+' : '-') + cant + ' · ' + motivo);
+      if (esVta(x)) {
+        if (Math.round(cant) !== cant && /^u/i.test(x.unidad || 'u')) return fail(f, 'cant', 'Las unidades son enteras.');
+        CM.addMov(VTA.key(x.id), signo > 0 ? 'ingreso' : 'ajuste', signo * cant, '', motivo);
+        CM.audit('Ajuste de stock de venta', x.id + ' · ' + x.n + ' · ' + (signo > 0 ? '+' : '-') + cant + ' · ' + motivo);
+      } else {
+        CM.db.imovs.push({ id: CM.nextId('IM'), ins: x.id, fecha: CM.hoy(), ts: new Date().toISOString(), cant: signo * cant, motivo: motivo, user: CM.db.cfg.operador });
+        CM.audit('Movimiento de insumo', x.n + ' · ' + (signo > 0 ? '+' : '-') + cant + ' · ' + motivo);
+      }
     }
     CM.save(); CM.modal.close(true); render(); CM.toast('Movimiento registrado.');
   };
@@ -120,8 +142,8 @@
     CM.modal.open({ title: 'Historial · ' + l.nombre, wide: true, body: '<div class="tw"><table><thead><tr><th>Fecha</th><th>Tipo</th><th class="n">Cantidad</th><th>Referencia</th><th>Motivo</th><th>Usuario</th></tr></thead><tbody>' + mv.map(function (m) { return '<tr><td>' + esc(CM.fmtFecha(m.fecha)) + '</td><td>' + esc(m.tipo) + '</td><td class="n">' + (m.cant > 0 ? '+' : '') + esc(CM.fmtNum(m.cant)) + '</td><td>' + esc(m.ref) + '</td><td>' + esc(m.motivo) + '</td><td>' + esc(m.user) + '</td></tr>'; }).join('') + '</tbody></table></div>', footer: '<button class="btn" data-act="modal-close">Cerrar</button>' });
   };
   CM.acts['ins-hist'] = function (t) {
-    var x = sel(CM.db.insumos, t.getAttribute('data-id')), mv = CM.db.imovs.filter(function (m) { return m.ins === x.id; }).sort(function (a, b) { return b.ts.localeCompare(a.ts); });
-    CM.modal.open({ title: 'Historial · ' + x.n, wide: true, body: '<div class="tw"><table><thead><tr><th>Fecha</th><th class="n">Cantidad</th><th>Motivo</th><th>Usuario</th></tr></thead><tbody>' + mv.map(function (m) { return '<tr><td>' + esc(CM.fmtFecha(m.fecha)) + '</td><td class="n">' + (m.cant > 0 ? '+' : '') + esc(CM.fmtNum(m.cant)) + '</td><td>' + esc(m.motivo) + '</td><td>' + esc(m.user) + '</td></tr>'; }).join('') + '</tbody></table></div>', footer: '<button class="btn" data-act="modal-close">Cerrar</button>' });
+    var x = sel(CM.db.insumos, t.getAttribute('data-id')), k = VTA.key(x.id), mv = (esVta(x) ? CM.db.movs.filter(function (m) { return m.lote === k; }) : CM.db.imovs.filter(function (m) { return m.ins === x.id; })).sort(function (a, b) { return b.ts.localeCompare(a.ts); });
+    CM.modal.open({ title: 'Historial · ' + x.n, wide: true, body: '<div class="tw"><table><thead><tr><th>Fecha</th><th class="n">Cantidad</th><th>Motivo</th><th>Usuario</th></tr></thead><tbody>' + mv.map(function (m) { return '<tr><td>' + esc(CM.fmtFecha(m.fecha)) + '</td><td class="n">' + (m.cant > 0 ? '+' : '') + esc(CM.fmtNum(m.cant)) + '</td><td>' + esc((m.ref ? m.ref + ' · ' : '') + (m.motivo || ({ venta: 'Venta', 'anul-venta': 'Anulación de venta' }[m.tipo] || ''))) + '</td><td>' + esc(m.user) + '</td></tr>'; }).join('') + '</tbody></table></div>', footer: '<button class="btn" data-act="modal-close">Cerrar</button>' });
   };
   CM.acts['inv-min'] = function (t) {
     if (!CM.need('inventario', 'edit')) return;
@@ -134,61 +156,97 @@
     CM.audit('Stock mínimo', l.id + ' · ' + l.min + ' → ' + v); l.min = v; CM.save(); CM.modal.close(true); render();
   };
   /* insumos: alta y edición */
-  function modalIns(x) {
-    var edit = !!x;
+  function modalIns(x, venta, rubSug) {
+    var edit = !!x; venta = edit ? esVta(x) : !!venta;
+    var rs = CM.db.irubros.filter(function (r) { return !!r.venta === venta; });
     CM.modal.open({
-      title: edit ? 'Editar insumo' : 'Nuevo insumo', body: '<form id="fIN" data-form="ins" class="f" autocomplete="off" novalidate><input type="hidden" name="id" value="' + esc(edit ? x.id : '') + '">' +
-        fl('Nombre *', '<input class="in" name="n" value="' + esc(edit ? x.n : '') + '">') +
-        '<div class="f f2">' + fl('Rubro *', '<select class="in" name="rubro">' + CM.db.irubros.map(function (r) { return opt(r.id, r.n, edit && x.rubro === r.id); }).join('') + '</select>') + fl('Unidad *', '<input class="in" name="unidad" value="' + esc(edit ? x.unidad : 'u') + '">') + '</div>' +
+      title: venta ? (edit ? 'Editar producto de venta' : 'Nuevo producto de venta') : (edit ? 'Editar insumo' : 'Nuevo insumo'), body: '<form id="fIN" data-form="ins" class="f" autocomplete="off" novalidate><input type="hidden" name="id" value="' + esc(edit ? x.id : '') + '"><input type="hidden" name="venta" value="' + (venta ? '1' : '') + '">' +
+        fl('Nombre *', '<input class="in" name="n" value="' + esc(edit ? x.n : '') + '"' + (venta ? ' placeholder="Ej.: Picador metálico 4 partes"' : '') + '>') +
+        '<div class="f f2">' + fl(venta ? 'Rubro de venta *' : 'Rubro *', '<select class="in" name="rubro">' + rs.map(function (r) { return opt(r.id, r.n, edit ? x.rubro === r.id : rubSug === r.id); }).join('') + '</select>') + fl('Unidad *', '<input class="in" name="unidad" value="' + esc(edit ? x.unidad : 'u') + '">') + '</div>' +
+        (venta ? '<div class="f f2">' + fl('Precio de venta (en pesos) *', '<input class="in num" name="precio" inputmode="decimal" placeholder="0" value="' + esc(edit && x.precio ? String(x.precio / 100).replace('.', ',') : '') + '">') + fl('Código de barras (opcional)', '<input class="in" name="codigo" inputmode="numeric" value="' + esc(edit ? x.codigo || '' : '') + '" placeholder="Escanealo o dejalo vacío">') + '</div>' : '') +
         '<div class="f f2">' + fl('Stock mínimo', '<input class="in num" name="min" inputmode="decimal" placeholder="0" value="' + esc(edit ? x.min : '') + '">') + (edit ? '' : fl('Stock inicial', '<input class="in num" name="ini" inputmode="decimal" placeholder="0">')) + '</div>' +
         (edit ? '<label class="chk"><input type="checkbox" name="activo"' + (x.activo ? ' checked' : '') + '><span>Activo (si se desmarca, deja de aparecer en alertas)</span></label>' : '') + '<p class="err" role="alert" data-err></p></form>',
       footer: '<button class="btn" type="button" data-act="modal-close">Cancelar</button><button class="btn pri" type="submit" form="fIN">Guardar</button>'
     });
   }
   CM.acts['ins-nuevo'] = function () { if (CM.need('inventario', 'edit')) modalIns(null); };
+  CM.acts['vta-prod-nuevo'] = function (t) { if (!CM.need('inventario', 'edit')) return; if (!VTA.hay()) return modalIrub(null, true); modalIns(null, true, t && t.getAttribute && t.getAttribute('data-rub')); };
   CM.acts['ins-edit'] = function (t) { if (CM.need('inventario', 'edit')) modalIns(sel(CM.db.insumos, t.getAttribute('data-id'))); };
   CM.forms.ins = function (f) {
     var e = f.elements, n = e.n.value.trim(), min = e.min.value.trim() ? CM.parseCant(e.min.value) : 0;
     if (n.length < 2) return fail(f, 'n', 'Escribí el nombre.');
     if (!e.unidad.value.trim()) return fail(f, 'unidad', 'Escribí la unidad.');
     if (isNaN(min)) return fail(f, 'min', 'Mínimo inválido.');
-    var x = e.id.value ? sel(CM.db.insumos, e.id.value) : null;
-    if (x) { x.n = n; x.rubro = e.rubro.value; x.unidad = e.unidad.value.trim(); x.min = min; x.activo = e.activo.checked; CM.audit('Insumo editado', x.id + ' · ' + n); }
-    else {
-      x = { id: CM.nextId('IN'), rubro: e.rubro.value, n: n, unidad: e.unidad.value.trim(), min: min, activo: true }; CM.db.insumos.push(x);
-      var ini = e.ini && e.ini.value.trim() ? CM.parseCant(e.ini.value) : 0;
-      if (isNaN(ini)) return fail(f, 'ini', 'Stock inicial inválido.');
-      if (ini > 0) CM.db.imovs.push({ id: CM.nextId('IM'), ins: x.id, fecha: CM.hoy(), ts: new Date().toISOString(), cant: ini, motivo: 'Stock inicial', user: CM.db.cfg.operador });
-      CM.audit('Insumo nuevo', x.id + ' · ' + n);
+    var venta = e.venta && e.venta.value === '1', precio = 0, codigo = '';
+    if (!e.rubro.value) return fail(f, 'rubro', venta ? 'Primero creá un rubro de venta.' : 'Elegí el rubro.');
+    if (venta) {
+      precio = CM.parseMonto(e.precio.value);
+      if (isNaN(precio) || precio <= 0) return fail(f, 'precio', 'Escribí el precio de venta (mayor que cero).');
+      codigo = e.codigo.value.replace(/\s+/g, '');
+      if (codigo && (CM.db.insumos.some(function (y) { return y.codigo === codigo && y.id !== e.id.value; }) || (CM.db.lotes || []).some(function (l) { return l.codigo === codigo; }))) return fail(f, 'codigo', 'Ese código ya lo usa otro producto o lote.');
     }
-    CM.save(); CM.modal.close(true); render(); CM.toast('Insumo guardado.');
+    var ini = !e.id.value && e.ini && e.ini.value.trim() ? CM.parseCant(e.ini.value) : 0;
+    if (isNaN(ini) || ini < 0) return fail(f, 'ini', 'Stock inicial inválido.');
+    var x = e.id.value ? sel(CM.db.insumos, e.id.value) : null;
+    if (x) {
+      var antes = x.precio;
+      x.n = n; x.rubro = e.rubro.value; x.unidad = e.unidad.value.trim(); x.min = min; x.activo = e.activo.checked;
+      if (venta) { x.precio = precio; x.codigo = codigo; }
+      CM.audit(venta ? 'Producto de venta editado' : 'Insumo editado', x.id + ' · ' + n + (venta && antes !== precio ? ' · precio ' + money(antes || 0) + ' → ' + money(precio) : ''));
+    } else {
+      x = { id: CM.nextId('IN'), rubro: e.rubro.value, n: n, unidad: e.unidad.value.trim(), min: min, activo: true };
+      if (venta) { x.precio = precio; x.codigo = codigo; }
+      CM.db.insumos.push(x);
+      if (ini > 0) {
+        if (venta) CM.addMov(VTA.key(x.id), 'ingreso', ini, '', 'Stock inicial');
+        else CM.db.imovs.push({ id: CM.nextId('IM'), ins: x.id, fecha: CM.hoy(), ts: new Date().toISOString(), cant: ini, motivo: 'Stock inicial', user: CM.db.cfg.operador });
+      }
+      CM.audit(venta ? 'Producto de venta nuevo' : 'Insumo nuevo', x.id + ' · ' + n + (venta ? ' · ' + money(precio) + (ini > 0 ? ' · stock inicial ' + ini : '') : ''));
+    }
+    CM.save(); CM.modal.close(true); render(); CM.toast(venta ? 'Producto guardado.' : 'Insumo guardado.');
   };
   /* rubros de insumos: ABM */
-  function modalIrub(r) {
-    var edit = !!r;
+  function modalIrub(r, venta) {
+    var edit = !!r; venta = edit ? !!r.venta : !!venta;
+    var rf = venta ? CM.rubrosPara('ingreso').filter(function (x) { return x.id !== 'R-01'; }) : [], puedeCrear = CM.can('caja', 'oper') || CM.can('ajustes', 'oper');
+    var selRf = venta ? fl('Rubro financiero en la caja *', '<select class="in" name="rf">' + (puedeCrear ? opt('', edit ? '＋ Crear uno nuevo con el nombre del rubro' : '＋ Crear «Venta · (nombre del rubro)»', false) : '') + rf.map(function (x) { return opt(x.id, x.n, edit && r.rf === x.id); }).join('') + '</select><span class="hint">Con este rubro entran las ventas a la caja y se separan en el cierre (por ejemplo «Venta · Parafernalia»).</span>') : '';
     CM.modal.open({
-      title: edit ? 'Editar rubro' : 'Nuevo rubro de insumos', body: '<form id="fIR" data-form="irub" class="f" autocomplete="off" novalidate><input type="hidden" name="id" value="' + esc(edit ? r.id : '') + '">' + fl('Nombre del rubro *', '<input class="in" name="n" value="' + esc(edit ? r.n : '') + '">') + fl('Color', '<input class="in" type="color" name="color" value="' + esc(edit ? r.color : '#a0de4a') + '" style="padding:4px">') + '<p class="err" role="alert" data-err></p></form>',
+      title: venta ? (edit ? 'Editar rubro de venta' : 'Nuevo rubro de venta') : (edit ? 'Editar rubro' : 'Nuevo rubro de insumos'), body: '<form id="fIR" data-form="irub" class="f" autocomplete="off" novalidate><input type="hidden" name="id" value="' + esc(edit ? r.id : '') + '"><input type="hidden" name="venta" value="' + (venta ? '1' : '') + '">' +
+        (venta && !edit ? '<p class="hint" style="margin:0">Sus productos se venden en la Dispensa como cualquier producto de mostrador: <b>no piden paciente</b>, descuentan stock y entran a la caja abierta.</p>' : '') +
+        fl('Nombre del rubro *', '<input class="in" name="n" value="' + esc(edit ? r.n : '') + '"' + (venta ? ' placeholder="Ej.: Parafernalia"' : '') + '>') + selRf + fl('Color', '<input class="in" type="color" name="color" value="' + esc(edit ? r.color : (venta ? '#f2b740' : '#a0de4a')) + '" style="padding:4px">') + '<p class="err" role="alert" data-err></p></form>',
       footer: '<button class="btn" type="button" data-act="modal-close">Cancelar</button><button class="btn pri" type="submit" form="fIR">Guardar</button>'
     });
   }
   CM.acts['irub-nuevo'] = function () { if (CM.need('inventario', 'edit')) modalIrub(null); };
   CM.acts['irub-edit'] = function (t) { if (CM.need('inventario', 'edit')) modalIrub(sel(CM.db.irubros, t.getAttribute('data-id'))); };
+  CM.acts['vta-rub-nuevo'] = function () { if (CM.need('inventario', 'edit')) modalIrub(null, true); };
   CM.forms.irub = function (f) {
     var e = f.elements, n = e.n.value.trim();
     if (n.length < 2) return fail(f, 'n', 'Escribí el nombre del rubro.');
     if (CM.db.irubros.some(function (r) { return CM.norm(r.n) === CM.norm(n) && r.id !== e.id.value; })) return fail(f, 'n', 'Ya existe un rubro con ese nombre.');
-    var r = e.id.value ? sel(CM.db.irubros, e.id.value) : null;
-    if (r) { r.n = n; r.color = e.color.value; } else CM.db.irubros.push({ id: CM.idRand('IR-'), n: n, color: e.color.value });
-    CM.audit('Rubro de insumos', n); CM.save(); CM.modal.close(true); render(); CM.toast('Rubro guardado.');
+    var r = e.id.value ? sel(CM.db.irubros, e.id.value) : null, venta = e.venta && e.venta.value === '1', rf = '';
+    if (venta) {
+      rf = e.rf ? e.rf.value : '';
+      if (!rf) {
+        if (!(CM.can('caja', 'oper') || CM.can('ajustes', 'oper'))) return fail(f, 'rf', 'Elegí el rubro financiero.');
+        var nf = 'Venta · ' + n, ex = CM.db.rubros.filter(function (x) { return CM.norm(x.n) === CM.norm(nf); })[0];
+        if (ex) { rf = ex.id; if (ex.activo === false) ex.activo = true; }
+        else { rf = CM.idRand('R-'); CM.db.rubros.push({ id: rf, n: nf, tipo: 'ingreso', activo: true }); CM.audit('Rubro financiero', nf + ' (para la venta del rubro ' + n + ')'); }
+      }
+    }
+    if (r) { r.n = n; r.color = e.color.value; if (venta) r.rf = rf; } else { r = { id: CM.idRand('IR-'), n: n, color: e.color.value }; if (venta) { r.venta = true; r.rf = rf; } CM.db.irubros.push(r); }
+    CM.audit(venta ? 'Rubro de venta' : 'Rubro de insumos', r.id + ' · ' + n); CM.save(); CM.modal.close(true);
+    if (venta) { CM.inv.sec = 'vta'; CM.inv.vrub = r.id; }
+    render(); CM.toast('Rubro guardado.');
   };
   CM.acts['irub-del'] = function (t) {
     if (!CM.need('inventario', 'edit')) return;
     var r = sel(CM.db.irubros, t.getAttribute('data-id')), n = CM.db.insumos.filter(function (x) { return x.rubro === r.id; }).length;
-    if (n) { CM.modal.open({ title: 'No se puede eliminar', body: '<p>El rubro <b>' + esc(r.n) + '</b> tiene ' + n + ' insumo(s) con historial. Para conservar la trazabilidad no se borra: reasigná o desactivá esos insumos primero.</p>', footer: '<button class="btn pri" data-act="modal-close">Entendido</button>' }); return; }
+    if (n) { CM.modal.open({ title: 'No se puede eliminar', body: '<p>El rubro <b>' + esc(r.n) + '</b> tiene ' + n + ' ' + (r.venta ? 'producto(s)' : 'insumo(s)') + ' con historial. Para conservar la trazabilidad no se borra: reasigná o desactivá esos insumos primero.</p>', footer: '<button class="btn pri" data-act="modal-close">Entendido</button>' }); return; }
     CM.modal.open({ title: 'Eliminar rubro', body: '<p>¿Eliminar el rubro <b>' + esc(r.n) + '</b>? No tiene insumos asociados.</p>', footer: '<button class="btn" data-act="modal-close">Cancelar</button><button class="btn bad" data-act="irub-del-ok" data-id="' + esc(r.id) + '">Sí, eliminar</button>' });
   };
   CM.acts['irub-del-ok'] = function (t) {
-    CM.db.irubros = CM.db.irubros.filter(function (r) { return r.id !== t.getAttribute('data-id'); }); CM.inv.irub = 'todos';
+    CM.db.irubros = CM.db.irubros.filter(function (r) { return r.id !== t.getAttribute('data-id'); }); CM.inv.irub = 'todos'; CM.inv.vrub = '';
     CM.audit('Rubro de insumos eliminado', t.getAttribute('data-id')); CM.save(); CM.modal.close(true); render();
   };
 

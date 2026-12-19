@@ -532,7 +532,7 @@
       var s = CM.stockLote(l.id), ing = db.movs.filter(function (m) { return m.lote === l.id && m.tipo === 'ingreso'; }).reduce(function (a, m) { return a + m.cant; }, 0);
       return '<tr><td>' + esc(l.id) + '</td><td>' + esc(l.nombre) + '</td><td>' + esc(CM.PRODUCTOS[l.prod].n) + '</td><td>' + esc(l.quim) + '</td><td>' + (l.cu ? esc(cicloTxt(l.cu)) + (l.genVar ? '<br><small class="hint">Genética: ' + esc(l.genVar) + '</small>' : '') : '<span class="hint">Sin ciclo</span>') + '</td><td class="n">' + (CM.sugLote(l) ? '<button class="btn sm" data-act="lote-sug" data-id="' + esc(l.id) + '" aria-label="Cambiar aporte sugerido de ' + esc(l.id) + '">' + esc(CM.fmtMoney(CM.sugLote(l))) + '</button>' : '<button class="btn sm" data-act="lote-sug" data-id="' + esc(l.id) + '">Cargar</button>') + '</td><td class="n">' + esc(cantTxt(ing, l.unidad)) + '</td><td class="n"><b>' + esc(cantTxt(s, l.unidad)) + '</b></td><td>' + (s <= 0 ? '<span class="pill p-bad">Agotado</span>' : s <= l.min ? '<span class="pill p-warn">Stock bajo</span>' : '<span class="pill p-ok">Normal</span>') + '</td>' + (CM.can('trazabilidad', 'edit') ? '<td><div class="row" style="flex-wrap:nowrap"><button class="btn sm" data-act="lote-editar" data-id="' + esc(l.id) + '" aria-label="Editar el lote ' + esc(l.id) + '">' + CM.icon('edit') + 'Editar</button><button class="btn sm bad" data-act="lote-borrar" data-id="' + esc(l.id) + '" aria-label="Borrar el lote ' + esc(l.id) + '">' + CM.icon('trash') + '</button></div></td>' : '') + '</tr>';
     }).join('') + '</tbody></table></div>' + (CM.lotesBajasHtml ? CM.lotesBajasHtml() : '');
-    var movs = db.movs.slice().sort(function (a, b) { return b.ts.localeCompare(a.ts) || b.id.localeCompare(a.id); }).slice(0, 25);
+    var movs = db.movs.filter(function (m) { return !/^VTA:/.test(m.lote || ''); }).sort(function (a, b) { return b.ts.localeCompare(a.ts) || b.id.localeCompare(a.id); }).slice(0, 25);   /* el stock de los productos de venta (VTA:) no es trazabilidad de lotes */
     var mt = '<div class="tw"><table><thead><tr><th>Fecha</th><th>Lote</th><th>Movimiento</th><th class="n">Cantidad</th><th>Referencia / motivo</th><th>Usuario</th></tr></thead><tbody>' + movs.map(function (m) {
       var l = CM.lote(m.lote);
       return '<tr><td>' + CM.fmtFecha(m.fecha) + '</td><td>' + esc(m.lote) + '</td><td>' + esc({ ingreso: 'Ingreso', dispensacion: 'Dispensación', ajuste: 'Ajuste', anulacion: 'Anulación de dispensación' }[m.tipo] || m.tipo) + '</td><td class="n">' + (m.cant > 0 ? '+' : '') + esc(CM.fmtNum(m.cant)) + ' ' + esc(l ? l.unidad === 'g' ? 'g' : 'u.' : '') + '</td><td>' + esc((m.ref ? m.ref + ' ' : '') + (m.motivo || '')) + '</td><td>' + esc(m.user) + '</td></tr>';
@@ -553,7 +553,7 @@
     CM.audit('Exportación', 'CSV de dispensaciones (' + arr.length + ' filas)'); CM.save();
   };
   CM.acts['csv-movs'] = function () {
-    CM.descargar('movimientos_stock_' + CM.hoy() + '.csv', CM.csv(['N', 'Fecha', 'Lote', 'Tipo', 'Cantidad', 'Referencia', 'Motivo', 'Usuario'], CM.db.movs.map(function (m) { return [m.id, m.fecha, m.lote, m.tipo, m.cant, m.ref, m.motivo, m.user]; })));
+    CM.descargar('movimientos_stock_' + CM.hoy() + '.csv', CM.csv(['N', 'Fecha', 'Lote', 'Tipo', 'Cantidad', 'Referencia', 'Motivo', 'Usuario'], CM.db.movs.filter(function (m) { return !/^VTA:/.test(m.lote || ''); }).map(function (m) { return [m.id, m.fecha, m.lote, m.tipo, m.cant, m.ref, m.motivo, m.user]; })));
     CM.audit('Exportación', 'CSV de movimientos de stock'); CM.save();
   };
   CM.acts['print-tr'] = function () {

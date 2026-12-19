@@ -252,7 +252,7 @@
       existe: function (id) { return CM.db.insumos.some(function (x) { return CM.norm(x.n) === id; }); },
       snap: function (id) { return JSON.parse(JSON.stringify(CM.db.insumos.filter(function (x) { return CM.norm(x.n) === id; })[0])); },
       crear: function (o) {
-        var rb = CM.db.irubros.filter(function (r) { return CM.norm(r.n) === CM.norm(o.rubro); })[0] || CM.db.irubros[0];
+        var rb = CM.db.irubros.filter(function (r) { return !r.venta && CM.norm(r.n) === CM.norm(o.rubro); })[0] || CM.db.irubros.filter(function (r) { return !r.venta; })[0] || CM.db.irubros[0];   /* los rubros de venta se cargan a mano (precio y stock propio) */
         var x = { id: proxId('IN-', CM.db.insumos), rubro: rb.id, n: o.nombre, unidad: o.unidad, min: o.min, activo: true, importado: true }; CM.db.insumos.push(x);
         if (o.stock > 0) CM.db.imovs.push({ id: CM.nextId('IM'), ins: x.id, fecha: CM.hoy(), ts: new Date().toISOString(), cant: o.stock, motivo: 'Saldo inicial (importación)', user: CM.db.cfg.operador, imp: true });
         return CM.norm(o.nombre);

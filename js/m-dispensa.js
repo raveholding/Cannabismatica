@@ -3,7 +3,10 @@
    ticket con cantidad, promoción y donación sugerida por renglón, combos de un toque (10 + 1, 20 + 2 o los que cargue la
    administración en «Promociones», F6) y barra inferior en el celular.
    F12 abre la confirmación de siempre ya completa: valida paciente, REPROCANN, tope mensual, stock y donación,
-   y registra todo igual que antes (trazabilidad del lote, donación voluntaria, Factura C simulada, etiqueta con QR). */
+   y registra todo igual que antes (trazabilidad del lote, donación voluntaria, Factura C simulada, etiqueta con QR).
+   2026-12-19 · Venta de otros rubros (p. ej. Parafernalia): sus productos se agregan igual que un lote (renglón con «ins»).
+   Si la operación tiene SÓLO productos de venta no se pide paciente y F12 cobra la venta (js/m-venta.js); si también tiene
+   lotes, primero se dispensa como siempre (con paciente) y después se cobra la venta. Sin rubros de venta, todo queda igual. */
 (function (g) {
   'use strict';
   var CM = g.CM, d = g.document; if (!CM || !CM.VIEWS) return;
@@ -19,6 +22,11 @@
   function un(l) { return l.unidad === 'g' ? 'g' : l.unidad === 'frasco' ? 'frasco' : 'u.'; }
   function cantTxt(c, l) { return CM.fmtNum(c) + ' ' + (l.unidad === 'g' ? 'g' : l.unidad === 'frasco' ? (c === 1 ? 'frasco' : 'frascos') : (c === 1 ? 'unidad' : 'unidades')); }
   function money(c) { return CM.fmtMoney(c); }
+  var V = function () { return CM.VTA && CM.VTA.hay() ? CM.VTA : null; };
+  function prodsOk() { var v = V(); return v ? v.prods().filter(function (x) { return x.activo !== false && v.stock(x.id) > 0; }) : []; }
+  function esV(r) { return !!(r && r.ins); }
+  function soloVenta() { return ST.lines.length > 0 && ST.lines.every(esV); }
+  function hayLotes() { return ST.lines.some(function (r) { return !esV(r); }); }
   function lotesOk() { return (CM.db.lotes || []).filter(function (l) { return !l.archivado && !l.baja && CM.stockLote(l.id) > 0; }); }
   function top() {
     var c = {}; (CM.db.disp || []).forEach(function (x) { if (!x.anulada) c[x.lote] = (c[x.lote] || 0) + 1; });
@@ -35,11 +43,34 @@
       '<small class="mu">' + esc((CM.PRODUCTOS[l.prod] || {}).n || '') + '</small>' + (s ? '<b class="dz-p">' + money(s) + ' <small>/ ' + un(l) + '</small></b>' : '') +
       '<small class="mu">Stock ' + esc(cantTxt(st, l)) + '</small></button>';
   }
-  function grilla() { var l = lista(); return l.length ? '<div class="dz-g">' + l.map(function (x) { return tile(x); }).join('') + '</div>' : '<p class="mu">No hay lotes con ese nombre o código.</p>'; }
+  function listaV() {
+    var q = CM.norm(ST.q || ''), rid = /^vr:/.test(ST.prod) ? ST.prod.slice(3) : '';
+    if (ST.prod && !rid) return [];
+    return prodsOk().filter(function (x) { return (!rid || x.rubro === rid) && (!q || CM.norm([x.n, x.id, x.codigo || '', (CM.VTA.rubro(x.rubro) || {}).n].join(' ')).indexOf(q) >= 0); });
+  }
+  function tileV(x) {
+    var r = CM.VTA.rubro(x.rubro) || {}, st = CM.VTA.stock(x.id);
+    return '<button type="button" class="dz-t dz-tv" data-act="dz-add-v" data-id="' + esc(x.id) + '" aria-label="' + esc(x.n + ', ' + (r.n || '') + ', stock ' + CM.fmtNum(st)) + '">' +
+      '<span class="dz-ic" style="background:' + col(x.n) + '" aria-hidden="true">🛍️</span><span class="dz-n">' + esc(x.n) + '</span>' +
+      '<small class="mu">' + esc(r.n || '') + ' · sin paciente</small><b class="dz-p">' + money(x.precio || 0) + ' <small>/ ' + esc(x.unidad || 'u') + '</small></b>' +
+      '<small class="mu">Stock ' + esc(CM.fmtNum(st)) + ' ' + esc(x.unidad || 'u') + '</small></button>';
+  }
+  function grilla() {
+    var l = /^vr:/.test(ST.prod) ? [] : lista(), v = listaV(), h = '';
+    if (l.length) h += '<div class="dz-g">' + l.map(function (x) { return tile(x); }).join('') + '</div>';
+    if (v.length) {
+      var por = {}; v.forEach(function (x) { (por[x.rubro] = por[x.rubro] || []).push(x); });
+      Object.keys(por).forEach(function (rid) { h += '<h3 class="dz-h">🛍️ ' + esc((CM.VTA.rubro(rid) || {}).n || 'Venta') + ' <small class="mu" style="font-weight:400">· venta de mostrador, sin paciente</small></h3><div class="dz-g">' + por[rid].map(tileV).join('') + '</div>'; });
+    }
+    return h || '<p class="mu">No hay ' + (V() ? 'lotes ni productos' : 'lotes') + ' con ese nombre o código.</p>';
+  }
   function combos(l, cant) {
     return CM.promosLista ? CM.promosLista().filter(function (p) { return p.tipo === 'nm' && p.base > 0 && !CM.promoNoAplica(p, l, p.base + (p.extra || 0)); }) : [];
   }
-  function calc(r) { var l = CM.lote(r.lote); return CM.calcAporte(CM.sugLote(l), r.cant, l, ''); }
+  function calc(r) {
+    if (esV(r)) { var x = CM.VTA && CM.VTA.prod(r.ins), sub = x ? Math.round((x.precio || 0) * r.cant) : 0; return { sub: sub, total: sub, desc: 0 }; }
+    var l = CM.lote(r.lote); return CM.calcAporte(CM.sugLote(l), r.cant, l, '');
+  }
   function total() { return ST.lines.reduce(function (a, r) { return a + calc(r).total; }, 0); }
   function huOn() { return !!(CM.huella && CM.huella.activa && CM.huella.activa() && CM.huellaIdentificar); }
   function pacHtml() {
@@ -49,6 +80,7 @@
     return '<label class="dz-lb" for="dzPac">Paciente' + (hu ? '' : ' (F8)') + '</label>' + hu +
       '<div class="dz-pw"><input class="in" id="dzPac" placeholder="' + (hu ? 'o escribí nombre, legajo o documento' : 'Nombre, legajo, DNI, CUIT o CUIL') + '" value="' + esc(p ? p.nombre : ST.pq) + '" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="dzPacL" aria-expanded="false">' +
       '<div id="dzPacL" class="dz-pl" role="listbox" aria-label="Pacientes que coinciden" hidden></div></div>' +
+      (soloVenta() && !p ? '<p class="hint dz-sv">🛍️ Sólo productos de venta: <b>no hace falta paciente</b>. F12 cobra la venta.</p>' : '') +
       '<p class="hint" id="dzPacH" aria-live="polite">' + (p ? '<b>' + esc(CM.idTxt ? CM.idTxt(p) : 'DNI ' + p.dni) + '</b> · <span class="pill ' + (e.k === 'valido' ? 'p-ok' : e.k === 'vencido' || e.k === 'sin' ? 'p-bad' : 'p-warn') + '">' + esc(est) + '</span>' : 'Escribí y elegí al paciente de la lista.') + '</p>';
   }
   /* búsqueda en vivo: cada palabra puede estar en cualquier parte del nombre, el legajo o el documento */
@@ -88,6 +120,7 @@
     var L = ST.lines; if (ST.sel >= L.length) ST.sel = L.length - 1;
     return '<section class="card dz-tk"><div class="row sp"><h2 style="margin:0;font-size:1.1rem">Dispensa</h2><span class="hint">' + L.length + ' producto' + (L.length === 1 ? '' : 's') + '</span></div>' + pacHtml() +
       (L.length ? '<div class="dz-ls">' + L.map(function (r, i) {
+        if (esV(r)) return lineaV(r, i);
         var l = CM.lote(r.lote), c = calc(r), cb = combos(l);
         return '<div class="dz-l' + (i === ST.sel ? ' sel' : '') + '" data-act="dz-sel" data-i="' + i + '"><div class="row" style="flex-wrap:nowrap;gap:8px"><span class="dz-ic sm" style="background:' + col(l.nombre) + '" aria-hidden="true">' + (ICO[l.prod] || '📦') + '</span><b style="flex:1">' + esc(l.nombre) + '</b><button type="button" class="btn sm" data-act="dz-del" data-i="' + i + '" aria-label="Quitar ' + esc(l.nombre) + '">✕</button></div>' +
           '<div class="dz-q"><label>Cantidad (' + un(l) + ')<input class="in num" id="dzc' + i + '" inputmode="decimal" value="' + esc(String(r.cant).replace('.', ',')) + '" data-dzc="' + i + '"></label><label>Sugerido<input class="in num" value="' + esc(money(c.sub)) + '" readonly tabindex="-1"></label><label>Donación sug.<input class="in num" value="' + esc(money(c.total)) + '" readonly tabindex="-1"></label></div>' +
@@ -96,25 +129,39 @@
       }).join('') + '</div>' : '<p class="hint" style="margin:10px 0">Tocá un lote o escribí su nombre para agregarlo.</p>') +
       '<div class="dz-ind"><label class="dz-lb" for="dzInd">Indicación / posología</label><input class="in" id="dzInd" data-dzx="indic" value="' + esc(ST.indic || '') + '" placeholder="Según indicación médica" autocomplete="off">' +
       '<label class="dz-lb" for="dzObs">Observación</label><textarea class="in" id="dzObs" data-dzx="obs" style="min-height:56px" placeholder="Obligatoria si el REPROCANN está en trámite, sin cargar o se supera el tope">' + esc(ST.obs || '') + '</textarea></div>' +
-      '<div class="row sp dz-tot"><span>Donación sugerida</span><b>' + money(total()) + '</b></div><p class="hint" style="margin:0 0 8px">Medio: <b>' + esc(CM.MEDIOS[ST.medio] || ST.medio) + '</b> · la donación es voluntaria y se puede cambiar al confirmar.</p>' +
-      '<button type="button" class="btn pri dz-go" data-act="dz-ok"' + (L.length ? '' : ' disabled') + '>Dispensar (F12)</button>' +
+      totHtml() +
+      '<button type="button" class="btn pri dz-go" data-act="dz-ok"' + (L.length ? '' : ' disabled') + '>' + (soloVenta() ? 'Cobrar venta (F12)' : 'Dispensar (F12)') + '</button>' +
       '<div class="row" style="margin-top:8px"><button type="button" class="btn" data-act="dz-vaciar"' + (L.length ? '' : ' disabled') + '>Borrar operación (F7)</button><button type="button" class="btn" data-act="promos">Promociones (F6)</button></div>' +
       '<div class="dz-ex" role="group" aria-label="Pausa, caja y calculadora"><button type="button" class="btn sm" data-act="dz-pausa" title="Alt + E"' + (L.length ? '' : ' disabled') + '>⏸ Pausar <kbd>Alt+E</kbd></button>' +
       '<button type="button" class="btn sm' + (pausas().length ? ' on' : '') + '" data-act="dz-pausas" title="Alt + R"' + (pausas().length ? '' : ' disabled') + '>▶ En pausa (' + pausas().length + ') <kbd>Alt+R</kbd></button>' +
       '<button type="button" class="btn sm" data-act="caja-mov" data-tipo="ingreso">＋ Ingreso</button><button type="button" class="btn sm" data-act="caja-mov" data-tipo="egreso">− Egreso</button>' +
       (CM.calcBtn ? CM.calcBtn() : '') + '</div></section>';
   }
+  function lineaV(r, i) {
+    var x = CM.VTA.prod(r.ins) || { n: r.ins, unidad: 'u', precio: 0 }, c = calc(r), rb = CM.VTA.rubro(x.rubro) || {};
+    return '<div class="dz-l dz-lv' + (i === ST.sel ? ' sel' : '') + '" data-act="dz-sel" data-i="' + i + '"><div class="row" style="flex-wrap:nowrap;gap:8px"><span class="dz-ic sm" style="background:' + col(x.n) + '" aria-hidden="true">🛍️</span><b style="flex:1">' + esc(x.n) + ' <small class="mu" style="font-weight:400">· ' + esc(rb.n || 'Venta') + '</small></b><button type="button" class="btn sm" data-act="dz-del" data-i="' + i + '" aria-label="Quitar ' + esc(x.n) + '">✕</button></div>' +
+      '<div class="dz-q"><label>Cantidad (' + esc(x.unidad || 'u') + ')<input class="in num" id="dzc' + i + '" inputmode="decimal" value="' + esc(String(r.cant).replace('.', ',')) + '" data-dzc="' + i + '"></label><label>Precio<input class="in num" value="' + esc(money(x.precio || 0)) + '" readonly tabindex="-1"></label><label>Subtotal<input class="in num" value="' + esc(money(c.sub)) + '" readonly tabindex="-1"></label></div></div>';
+  }
+  function totHtml() {
+    var tv = ST.lines.filter(esV).reduce(function (a, r) { return a + calc(r).total; }, 0), td = total() - tv;
+    if (!tv) return '<div class="row sp dz-tot"><span>Donación sugerida</span><b>' + money(total()) + '</b></div><p class="hint" style="margin:0 0 8px">Medio: <b>' + esc(CM.MEDIOS[ST.medio] || ST.medio) + '</b> · la donación es voluntaria y se puede cambiar al confirmar.</p>';
+    if (!hayLotes()) return '<div class="row sp dz-tot"><span>Total de la venta</span><b>' + money(tv) + '</b></div><p class="hint" style="margin:0 0 8px">Medio: <b>' + esc(CM.MEDIOS[ST.medio] || ST.medio) + '</b> · entra a la caja abierta con su rubro.</p>';
+    return '<div class="row sp" style="margin-top:12px"><span>Donación sugerida (dispensa)</span><b>' + money(td) + '</b></div><div class="row sp"><span>Venta de mostrador</span><b>' + money(tv) + '</b></div>' +
+      '<div class="row sp dz-tot"><span>Total</span><b>' + money(total()) + '</b></div><p class="hint" style="margin:0 0 8px">Medio: <b>' + esc(CM.MEDIOS[ST.medio] || ST.medio) + '</b> · F12 dispensa primero (con paciente) y después cobra la venta.</p>';
+  }
   function bar() {
     return '<div class="dz-bar" role="toolbar" aria-label="Atajos de teclado F1 a F12">' + FK.map(function (k) {
       return '<button type="button" class="fk' + (k.gold ? ' gold' : '') + (k.m && ST.medio === k.m ? ' on' : '') + '" data-act="dz-fk" data-n="' + k.n + '" aria-label="' + esc(k.l) + ' (F' + k.n + ')"><b>' + esc(k.l) + '</b><small>F' + k.n + '</small></button>';
     }).join('') + '</div>';
   }
-  function mob() { return '<div class="dz-mob" aria-label="Total y dispensa"><div><small class="hint">' + ST.lines.length + ' producto' + (ST.lines.length === 1 ? '' : 's') + '</small><b>' + money(total()) + '</b></div><button type="button" class="btn pri" data-act="dz-ok"' + (ST.lines.length ? '' : ' disabled') + '>Dispensar</button></div>'; }
+  function mob() { return '<div class="dz-mob" aria-label="Total y dispensa"><div><small class="hint">' + ST.lines.length + ' producto' + (ST.lines.length === 1 ? '' : 's') + '</small><b>' + money(total()) + '</b></div><button type="button" class="btn pri" data-act="dz-ok"' + (ST.lines.length ? '' : ' disabled') + '>' + (soloVenta() ? 'Cobrar' : 'Dispensar') + '</button></div>'; }
   CM.VIEWS.dispensa = function () {
     var t = top(), prods = Object.keys(CM.PRODUCTOS).filter(function (k) { return lotesOk().some(function (l) { return l.prod === k; }); });
+    var vrs = V() ? V().rubros().filter(function (r) { return prodsOk().some(function (x) { return x.rubro === r.id; }); }) : [];
     return '<div class="page-h"><div><h1>Dispensa</h1><p>Mostrador de dispensa: elegí los lotes, el paciente y dispensá con F12. Se registra con trazabilidad del lote y la donación voluntaria.</p></div></div>' + bar() +
       '<div class="dz"><div class="dz-a"><section class="card"><input class="in" type="search" id="dzQ" placeholder="🔎 Buscar genética, lote o preparado (F11) · Enter agrega" value="' + esc(ST.q) + '" autocomplete="off" aria-label="Buscar lote">' +
-      (prods.length > 1 ? '<div class="dz-ch" role="group" aria-label="Preparados"><button type="button" class="chip' + (ST.prod ? '' : ' on') + '" data-act="dz-prod" data-p="">Todos</button>' + prods.map(function (k) { return '<button type="button" class="chip' + (ST.prod === k ? ' on' : '') + '" data-act="dz-prod" data-p="' + k + '">' + (ICO[k] || '') + ' ' + esc(CM.PRODUCTOS[k].n) + '</button>'; }).join('') + '</div>' : '') +
+      (prods.length + vrs.length > 1 ? '<div class="dz-ch" role="group" aria-label="Preparados y rubros de venta"><button type="button" class="chip' + (ST.prod ? '' : ' on') + '" data-act="dz-prod" data-p="">Todos</button>' + prods.map(function (k) { return '<button type="button" class="chip' + (ST.prod === k ? ' on' : '') + '" data-act="dz-prod" data-p="' + k + '">' + (ICO[k] || '') + ' ' + esc(CM.PRODUCTOS[k].n) + '</button>'; }).join('') +
+        vrs.map(function (r) { return '<button type="button" class="chip' + (ST.prod === 'vr:' + r.id ? ' on' : '') + '" data-act="dz-prod" data-p="vr:' + esc(r.id) + '">🛍️ ' + esc(r.n) + '</button>'; }).join('') + '</div>' : '') +
       (t.length && !ST.q && !ST.prod ? '<h3 class="dz-h">⚡ Más dispensados</h3><div class="dz-g dz-top">' + t.map(function (l) { return tile(l, 1); }).join('') + '</div><h3 class="dz-h">Todos los lotes</h3>' : '') +
       '<div id="dzList">' + grilla() + '</div></section></div><div class="dz-b" id="dzTk">' + ticket() + '</div></div>';
   };
@@ -139,6 +186,16 @@
     refrescar();
   }
   CM.acts['dz-add'] = function (t) { agregar(t.getAttribute('data-id')); };
+  function agregarV(id, q) {
+    var x = CM.VTA && CM.VTA.prod(id); if (!x) return;
+    var i = ST.lines.findIndex(function (r) { return r.ins === id; }), st = CM.VTA.stock(id), paso = q || 1;
+    var nueva = (i >= 0 ? ST.lines[i].cant : 0) + paso;
+    if (nueva > st) return CM.toast('No alcanza el stock de ' + x.n + ': quedan ' + CM.fmtNum(st) + ' ' + (x.unidad || 'u') + '.', true);
+    if (i >= 0) { ST.lines[i].cant = nueva; ST.sel = i; } else { ST.lines.push({ ins: id, cant: paso }); ST.sel = ST.lines.length - 1; }
+    refrescar();
+  }
+  CM.dzAgregarVenta = agregarV;
+  CM.acts['dz-add-v'] = function (t) { agregarV(t.getAttribute('data-id')); };
   /* ---------- dispensa en pausa (como «Ticket en espera» de Almacén RAVE): no toca stock ni caja hasta dispensar ---------- */
   var PK = 'vbong_dz_pausa';
   function pausas() { try { var a = JSON.parse(localStorage.getItem(PK) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
@@ -150,7 +207,7 @@
     var a = pausas(), n = 1; try { n = (+localStorage.getItem(PK + '_n') || 0) + 1; localStorage.setItem(PK + '_n', String(n)); } catch (e) { n = a.length + 1; }
     var p = ST.dni ? CM.paciente(ST.dni) : null;
     var h = { id: 'P' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), n: 'P-' + n, ts: new Date().toISOString(), dni: ST.dni || '', nom: p ? p.nombre : (ST.pq || ''), leg: p ? (p.leg || '') : '',
-      lines: ST.lines.map(function (r) { return { lote: r.lote, cant: r.cant }; }), medio: ST.medio, indic: ST.indic || '', obs: ST.obs || '', user: CM.db.cfg.operador || '', nota: nota || '', total: total() };
+      lines: ST.lines.map(function (r) { return esV(r) ? { ins: r.ins, cant: r.cant } : { lote: r.lote, cant: r.cant }; }), medio: ST.medio, indic: ST.indic || '', obs: ST.obs || '', user: CM.db.cfg.operador || '', nota: nota || '', total: total() };
     a.push(h); guardarP(a);
     CM.audit('Dispensa en pausa', h.n + ' · ' + (h.leg ? 'legajo ' + h.leg : 'sin paciente') + ' · ' + h.lines.length + ' producto(s)' + (nota === 'huella' ? ' · al identificar otro paciente con huella' : ''));
     limpiar(); if (enDz()) refrescar();
@@ -163,6 +220,12 @@
     guardarP(pausas().filter(function (x) { return x.id !== id; }));
     var falt = [];
     ST.lines = h.lines.filter(function (r) {
+      if (esV(r)) {
+        var x = CM.VTA && CM.VTA.prod(r.ins), sv = x ? CM.VTA.stock(r.ins) : 0;
+        if (!x || sv <= 0) { falt.push((x ? x.n : r.ins) + ' sin stock'); return false; }
+        if (r.cant > sv) { r.cant = sv; falt.push(x.n + ' ajustado a ' + CM.fmtNum(sv)); }
+        return true;
+      }
       var l = CM.lote(r.lote), st = l ? CM.stockLote(r.lote) : 0;
       if (!l || st <= 0) { falt.push((l ? l.nombre : r.lote) + ' sin stock'); return false; }
       if (r.cant > st) { r.cant = st; falt.push(l.nombre + ' ajustado a ' + cantTxt(st, l)); }
@@ -209,7 +272,15 @@
   d.addEventListener('input', function (e) { var k = e.target && e.target.getAttribute && e.target.getAttribute('data-dzx'); if (k) ST[k] = e.target.value; });
   /* después de dispensar, la Dispensa queda limpia para el próximo paciente */
   var fds0 = CM.forms.dispensar;
-  if (fds0) CM.forms.dispensar = function (f) { var n0 = (CM.db.disp || []).length, r = fds0.apply(this, arguments); if ((CM.db.disp || []).length > n0) { ST.lines = []; ST.dni = ''; ST.pq = ''; ST.indic = ''; ST.obs = ''; ST.sel = -1; if (enDz()) refrescar(); } return r; };
+  if (fds0) CM.forms.dispensar = function (f) {
+    var n0 = (CM.db.disp || []).length, r = fds0.apply(this, arguments);
+    if ((CM.db.disp || []).length > n0) {
+      var vs = ST.lines.filter(esV);
+      ST.lines = vs; ST.dni = ''; ST.pq = ''; ST.indic = ''; ST.obs = ''; ST.sel = -1; if (enDz()) refrescar();
+      if (vs.length && CM.ventaAbrir) setTimeout(function () { CM.ventaAbrir(ST.medio, true); }, 350);   /* la venta de mostrador va después de la dispensa */
+    }
+    return r;
+  };
   CM.acts['dz-fk'] = function (t) { tecla(+t.getAttribute('data-n')); };
   d.addEventListener('input', function (e) {
     var t = e.target; if (!t) return;
@@ -219,6 +290,14 @@
   d.addEventListener('change', function (e) {
     var t = e.target; if (!t || !t.hasAttribute('data-dzc')) return;
     var i = +t.getAttribute('data-dzc'), r = ST.lines[i]; if (!r) return;
+    if (esV(r)) {
+      var x = CM.VTA.prod(r.ins), cv = CM.parseCant(t.value), sv = CM.VTA.stock(r.ins);
+      if (isNaN(cv) || cv <= 0) CM.toast('Escribí una cantidad mayor que cero.', true);
+      else if (/^u/i.test((x && x.unidad) || 'u') && Math.round(cv) !== cv) CM.toast('Las unidades se venden enteras.', true);
+      else if (cv > sv) CM.toast('No alcanza el stock: quedan ' + CM.fmtNum(sv) + '.', true);
+      else r.cant = cv;
+      return refrescar();
+    }
     var l = CM.lote(r.lote), c = CM.parseCant(t.value), st = CM.stockLote(r.lote);
     if (isNaN(c) || c <= 0) CM.toast('Escribí una cantidad mayor que cero.', true);
     else if (l.unidad !== 'g' && Math.round(c) !== c) CM.toast('Los frascos y las unidades se entregan enteros.', true);
@@ -239,21 +318,24 @@
     if (e.target.id === 'dzPac') { e.preventDefault(); if (PL.L.length && PL.i >= 0) elegirPac(PL.L[PL.i].dni); else buscarPac(); return; }
     if (e.target.id !== 'dzQ') return; e.preventDefault();
     var q = e.target.value.trim(); if (!q) return;
-    var ex = lotesOk().filter(function (l) { return l.id.toLowerCase() === q.toLowerCase() || (l.codigo && l.codigo === q.replace(/\s+/g, '')); })[0], l = lista();
-    var r = ex || (l.length === 1 ? l[0] : null);
-    if (r) { ST.q = ''; agregar(r.id); var g2 = d.getElementById('dzList'); if (g2) g2.innerHTML = grilla(); e.target.value = ''; }
-    else CM.toast(l.length ? 'Hay varios lotes: tocá el que corresponde.' : 'No se encontró «' + q + '».', true);
+    var ex = lotesOk().filter(function (l) { return l.id.toLowerCase() === q.toLowerCase() || (l.codigo && l.codigo === q.replace(/\s+/g, '')); })[0], l = /^vr:/.test(ST.prod) ? [] : lista();
+    var exV = prodsOk().filter(function (x) { return x.id.toLowerCase() === q.toLowerCase() || (x.codigo && x.codigo === q.replace(/\s+/g, '')); })[0], lv = listaV();
+    var r = ex || (!exV && l.length === 1 && !lv.length ? l[0] : null), rv = !r ? (exV || (!l.length && lv.length === 1 ? lv[0] : null)) : null;
+    if (r || rv) { ST.q = ''; if (r) agregar(r.id); else agregarV(rv.id); var g2 = d.getElementById('dzList'); if (g2) g2.innerHTML = grilla(); e.target.value = ''; }
+    else CM.toast(l.length + lv.length ? 'Hay varios resultados: tocá el que corresponde.' : 'No se encontró «' + q + '».', true);
   });
   /* F12: abre la confirmación de siempre, ya completa con el paciente, los lotes, las cantidades y el medio */
   function confirmar() {
     if (!ST.lines.length) return CM.toast('Agregá al menos un lote.', true);
+    if (soloVenta()) return CM.ventaAbrir ? CM.ventaAbrir(ST.medio) : CM.toast('La venta de otros rubros no está disponible.', true);
     if (!ST.dni) { var ip = d.getElementById('dzPac'); if (ip && ip.value.trim() && !buscarPac()) return; }
     if (!ST.dni) { CM.toast('Elegí el paciente (F8).', true); var pc = d.getElementById('dzPac'); if (pc) pc.focus(); return; }
     CM.acts.dispensar({ getAttribute: function () { return ST.dni; } });
     var f = d.getElementById('fDS'); if (!f) return;
-    ST.lines.forEach(function (r, i) { if (i > 0) CM.acts['ds-agregar'](); });
+    var LL = ST.lines.filter(function (r) { return !esV(r); });
+    LL.forEach(function (r, i) { if (i > 0) CM.acts['ds-agregar'](); });
     var ks = CM.dsFilas(f);
-    ST.lines.forEach(function (r, i) {
+    LL.forEach(function (r, i) {
       var k = ks[i], e = f.elements, s = e['lote' + k], c = e['cant' + k]; if (!s || !c) return;
       s.value = r.lote; s.dispatchEvent(new Event('change', { bubbles: true }));
       c.value = String(r.cant).replace('.', ','); c.dispatchEvent(new Event('input', { bubbles: true })); c.dispatchEvent(new Event('change', { bubbles: true }));
@@ -273,7 +355,7 @@
     }, function (e) { delete t.dataset.busy; t.disabled = false; if (e && e.message && e.message !== 'Cancelado.') CM.toast(e.message, true); var i = d.getElementById('dzPac'); if (i) i.focus(); });
   };
   var DO = {
-    medio: function (k) { ST.medio = k.m; refrescar(); if (ST.lines.length && ST.dni) confirmar(); else CM.toast('Medio elegido: ' + CM.MEDIOS[k.m] + '.'); },
+    medio: function (k) { ST.medio = k.m; refrescar(); if (ST.lines.length && (ST.dni || soloVenta())) confirmar(); else CM.toast('Medio elegido: ' + CM.MEDIOS[k.m] + '.'); },
     promos: function () { if (CM.acts.promos) CM.acts.promos(); }, vaciar: function () { CM.acts['dz-vaciar'](); },
     pac: function () { if (huOn() && CM.huella.listo && CM.huella.listo()) { var b = d.querySelector('[data-act="dz-huella"]'); if (b) return CM.acts['dz-huella'](b); } var i = d.getElementById('dzPac'); if (i) { i.focus(); i.select(); } },
     cant: function () { var n = ST.lines.length; if (!n) return CM.toast('Agregá un lote primero.', true); var i = d.getElementById('dzc' + (ST.sel >= 0 ? ST.sel : n - 1)); if (i) { i.focus(); i.select(); } },
@@ -306,6 +388,7 @@
     '.dz-l{border:1px solid var(--bd);border-radius:12px;padding:8px;cursor:pointer}.dz-l.sel{border-color:var(--ac);box-shadow:inset 3px 0 0 var(--ac)}' +
     '.dz-q{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}.dz-q label{font-size:.75rem;color:var(--mu);display:flex;flex-direction:column;gap:2px}.dz-q input{text-align:right;font-size:.95rem;padding-left:6px;padding-right:6px;min-width:0}.dz-q input[readonly]{opacity:.85}' +
     '.dz-cb{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.dz-cb .btn.on{border-color:var(--ac);box-shadow:inset 0 0 0 1px var(--ac)}.dz-pr{margin:6px 0 0}' +
+    '.dz-lv{border-style:dashed}.dz-sv{margin:4px 0 0;padding:6px 10px;border-radius:10px;background:var(--s2)}' +
     '.dz-tot{margin-top:12px;font-size:1.1rem}.dz-tot b{font-size:1.8rem}.dz-go{width:100%;min-height:56px;font-size:1.1rem;justify-content:center}.dz-mob{display:none}' +
     '.dz-hurow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px}.dz-hu{min-height:52px;font-size:1rem}.dz-hu small{opacity:.75;font-weight:600}' +
     '.dz-pw{position:relative}.dz-pl{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:20;background:var(--s1);border:1px solid var(--bd2);border-radius:12px;box-shadow:var(--sh);max-height:340px;overflow:auto}' +
