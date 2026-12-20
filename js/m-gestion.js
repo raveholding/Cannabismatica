@@ -86,7 +86,7 @@
       }).join('') + '</tbody></table></div>' : U.tablaVacia('No hay insumos en este rubro.')) + '</section>' +
       '<section class="card" style="margin-top:14px"><h2>Rubros de insumos</h2><ul class="tl">' + ir.map(function (r) {
         var n = db.insumos.filter(function (x) { return x.rubro === r.id; }).length;
-        return '<li class="rubrow"><span><span class="dot" style="background:' + esc(r.color) + '"></span><b>' + esc(r.n) + '</b> <small class="hint">' + n + ' insumo(s)</small></span><span class="acts"><button class="btn sm" data-act="irub-edit" data-id="' + esc(r.id) + '">' + CM.icon('edit') + 'Editar</button><button class="btn sm bad" data-act="irub-del" data-id="' + esc(r.id) + '">' + CM.icon('trash') + 'Eliminar</button></span></li>';
+        return '<li class="rubrow"><span><span class="dot" style="background:' + esc(r.color) + '"></span><b>' + esc(r.n) + '</b> <small class="hint">' + n + ' insumo(s)</small></span><span class="acts">' + (!n && CM.can('inventario', 'edit') ? '<button class="btn sm" data-act="irub-a-venta-q" data-id="' + esc(r.id) + '" title="Sus productos se venden en la Dispensa sin paciente">Convertir en rubro de venta</button>' : '') + '<button class="btn sm" data-act="irub-edit" data-id="' + esc(r.id) + '">' + CM.icon('edit') + 'Editar</button><button class="btn sm bad" data-act="irub-del" data-id="' + esc(r.id) + '">' + CM.icon('trash') + 'Eliminar</button></span></li>';
       }).join('') + '</ul></section>';
   };
   CM.acts['inv-sec'] = function (t) { CM.inv.sec = t.getAttribute('data-v'); render(); };
@@ -223,22 +223,52 @@
   CM.forms.irub = function (f) {
     var e = f.elements, n = e.n.value.trim();
     if (n.length < 2) return fail(f, 'n', 'Escribí el nombre del rubro.');
-    if (CM.db.irubros.some(function (r) { return CM.norm(r.n) === CM.norm(n) && r.id !== e.id.value; })) return fail(f, 'n', 'Ya existe un rubro con ese nombre.');
-    var r = e.id.value ? sel(CM.db.irubros, e.id.value) : null, venta = e.venta && e.venta.value === '1', rf = '';
-    if (venta) {
-      rf = e.rf ? e.rf.value : '';
-      if (!rf) {
-        if (!(CM.can('caja', 'oper') || CM.can('ajustes', 'oper'))) return fail(f, 'rf', 'Elegí el rubro financiero.');
-        var nf = 'Venta · ' + n, ex = CM.db.rubros.filter(function (x) { return CM.norm(x.n) === CM.norm(nf); })[0];
-        if (ex) { rf = ex.id; if (ex.activo === false) ex.activo = true; }
-        else { rf = CM.idRand('R-'); CM.db.rubros.push({ id: rf, n: nf, tipo: 'ingreso', activo: true }); CM.audit('Rubro financiero', nf + ' (para la venta del rubro ' + n + ')'); }
+    var venta = e.venta && e.venta.value === '1', dup = CM.db.irubros.filter(function (r) { return CM.norm(r.n) === CM.norm(n) && r.id !== e.id.value; })[0];
+    if (dup) {
+      /* un rubro de insumos con el mismo nombre y sin insumos (p. ej. «Parafernalia» creado antes) se puede convertir en rubro de venta */
+      if (venta && !e.id.value && !dup.venta) {
+        var ni = CM.db.insumos.filter(function (x) { return x.rubro === dup.id; }).length;
+        if (ni) return fail(f, 'n', 'Ya existe el rubro de insumos «' + dup.n + '» y tiene ' + ni + ' insumo(s): usá otro nombre para el rubro de venta.');
+        CM.modal.open({ title: 'Ya existe el rubro «' + dup.n + '»', body: '<p style="margin:0">Hay un rubro de <b>insumos</b> con ese nombre y no tiene insumos cargados. Se puede convertir en <b>rubro de venta</b>: sus productos se van a vender en la Dispensa sin paciente. Queda en la auditoría.</p>',
+          footer: '<button class="btn" type="button" data-act="modal-close">Cancelar</button><button class="btn pri" type="button" data-act="irub-a-venta" data-id="' + esc(dup.id) + '" data-rf="' + esc(e.rf ? e.rf.value : '') + '" data-color="' + esc(e.color.value) + '">Convertir en rubro de venta</button>' });
+        return;
       }
+      return fail(f, 'n', 'Ya existe un rubro con ese nombre.');
     }
+    var r = e.id.value ? sel(CM.db.irubros, e.id.value) : null, rf = '';
+    if (venta) { rf = rfPara(e.rf ? e.rf.value : '', n); if (rf === null) return fail(f, 'rf', 'Elegí el rubro financiero.'); }
     if (r) { r.n = n; r.color = e.color.value; if (venta) r.rf = rf; } else { r = { id: CM.idRand('IR-'), n: n, color: e.color.value }; if (venta) { r.venta = true; r.rf = rf; } CM.db.irubros.push(r); }
     CM.audit(venta ? 'Rubro de venta' : 'Rubro de insumos', r.id + ' · ' + n); CM.save(); CM.modal.close(true);
     if (venta) { CM.inv.sec = 'vta'; CM.inv.vrub = r.id; }
     render(); CM.toast('Rubro guardado.');
   };
+  /* rubro financiero de la caja para un rubro de venta: el elegido, o «Venta · <nombre>» (se crea si hace falta y hay permiso) */
+  function rfPara(elegido, n) {
+    if (elegido) return elegido;
+    if (!(CM.can('caja', 'oper') || CM.can('ajustes', 'oper'))) return null;
+    var nf = 'Venta · ' + n, ex = CM.db.rubros.filter(function (x) { return CM.norm(x.n) === CM.norm(nf); })[0];
+    if (ex) { if (ex.activo === false) ex.activo = true; return ex.id; }
+    var id = CM.idRand('R-'); CM.db.rubros.push({ id: id, n: nf, tipo: 'ingreso', activo: true }); CM.audit('Rubro financiero', nf + ' (para la venta del rubro ' + n + ')');
+    return id;
+  }
+  CM.acts['irub-a-venta'] = function (t) {
+    if (!CM.need('inventario', 'edit')) return;
+    var r = sel(CM.db.irubros, t.getAttribute('data-id')); if (!r || r.venta) return CM.modal.close(true);
+    if (CM.db.insumos.some(function (x) { return x.rubro === r.id; })) return CM.toast('Ese rubro ya tiene insumos: no se convierte.', true);
+    var rf = rfPara(t.getAttribute('data-rf') || '', r.n); if (rf === null) return CM.toast('Elegí un rubro financiero existente: tu rol no puede crear uno.', true);
+    r.venta = true; r.rf = rf; if (t.getAttribute('data-color')) r.color = t.getAttribute('data-color');
+    CM.audit('Rubro convertido en rubro de venta', r.id + ' · ' + r.n + ' · caja: ' + ((CM.rubro(rf) || {}).n || rf));
+    CM.save(); CM.modal.close(true); CM.inv.sec = 'vta'; CM.inv.vrub = r.id; render(); CM.toast('«' + r.n + '» ahora es un rubro de venta.');
+  };
+  CM.acts['irub-a-venta-q'] = function (t) {
+    if (!CM.need('inventario', 'edit')) return;
+    var r = sel(CM.db.irubros, t.getAttribute('data-id')); if (!r) return;
+    var rf = CM.rubrosPara('ingreso').filter(function (x) { return x.id !== 'R-01'; }), crea = CM.can('caja', 'oper') || CM.can('ajustes', 'oper');
+    CM.modal.open({ title: 'Convertir «' + r.n + '» en rubro de venta', body: '<p style="margin:0">No tiene insumos. Sus productos se van a vender en la Dispensa <b>sin paciente</b>, con stock propio, y entran a la caja con este rubro:</p>' +
+      fl('Rubro financiero en la caja', '<select class="in" id="irAvRf">' + (crea ? opt('', '＋ Crear «Venta · ' + r.n + '»', true) : '') + rf.map(function (x) { return opt(x.id, x.n, false); }).join('') + '</select>'),
+      footer: '<button class="btn" type="button" data-act="modal-close">Cancelar</button><button class="btn pri" type="button" data-act="irub-a-venta" data-id="' + esc(r.id) + '" data-rf="' + esc(crea ? '' : ((rf[0] || {}).id || '')) + '">Convertir</button>' });
+  };
+  document.addEventListener('change', function (ev) { if (ev.target && ev.target.id === 'irAvRf') { var b = document.querySelector('#modalRoot [data-act="irub-a-venta"]'); if (b) b.setAttribute('data-rf', ev.target.value); } });
   CM.acts['irub-del'] = function (t) {
     if (!CM.need('inventario', 'edit')) return;
     var r = sel(CM.db.irubros, t.getAttribute('data-id')), n = CM.db.insumos.filter(function (x) { return x.rubro === r.id; }).length;

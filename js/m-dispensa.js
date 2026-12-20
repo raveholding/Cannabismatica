@@ -277,7 +277,7 @@
     if ((CM.db.disp || []).length > n0) {
       var vs = ST.lines.filter(esV);
       ST.lines = vs; ST.dni = ''; ST.pq = ''; ST.indic = ''; ST.obs = ''; ST.sel = -1; if (enDz()) refrescar();
-      if (vs.length && CM.ventaAbrir) setTimeout(function () { CM.ventaAbrir(ST.medio, true); }, 350);   /* la venta de mostrador va después de la dispensa */
+      if (vs.length && CM.ventaPendiente) CM.ventaPendiente();   /* la venta va después: botón «Cobrar productos de venta» dentro del modal de la dispensación, sin reemplazarlo */
     }
     return r;
   };

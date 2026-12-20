@@ -217,7 +217,7 @@
   function clonar(o) { return JSON.parse(JSON.stringify(o)); }
   function dbVacia() {
     var d = CM.seed();
-    ['lotes', 'movs', 'disp', 'aportes', 'comps', 'seg', 'audit', 'cajas', 'cmovs', 'staff', 'fichas', 'tareas', 'sellos', 'cupones', 'cuponUsos', 'planes', 'membresias', 'insumos', 'imovs', 'cultivos', 'cultReg', 'imports', 'contactos', 'users'].forEach(function (k) { d[k] = []; });
+    ['lotes', 'movs', 'disp', 'aportes', 'comps', 'seg', 'audit', 'cajas', 'cmovs', 'staff', 'fichas', 'tareas', 'sellos', 'cupones', 'cuponUsos', 'planes', 'membresias', 'insumos', 'imovs', 'cultivos', 'cultReg', 'imports', 'contactos', 'users', 'ventas'].forEach(function (k) { d[k] = []; });
     d.pacientes = {}; d.counters = {};
     d.org = (d.org || []).map(function (o) { o.emp = ''; return o; });
     d.cfg.ejemplo = false; d.cfg.operador = ''; d.cfg.rol = 'operador';
@@ -241,7 +241,7 @@
         if (r) { var n = Number(r[2]); if (n >= base && n < base + 1000000) mx[r[1]] = Math.max(mx[r[1]] || 0, n); }
       });
     });
-    var pref = ['MV', 'D', 'A', 'FCN', 'NCN', 'CP', 'S', 'AU', 'FI', 'T', 'O', 'SE', 'CU', 'MB', 'IM', 'CL', 'HC', 'TU', 'SO', 'CJ', 'CM'];
+    var pref = ['MV', 'D', 'A', 'FCN', 'NCN', 'CP', 'S', 'AU', 'FI', 'T', 'O', 'SE', 'CU', 'MB', 'IM', 'CL', 'HC', 'TU', 'SO', 'CJ', 'CM', 'VT'];
     Object.keys(c).forEach(function (k) { if (pref.indexOf(k) < 0) pref.push(k); });
     Object.keys(mx).forEach(function (k) { if (pref.indexOf(k) < 0) pref.push(k); });
     pref.forEach(function (k) { c[k] = Math.max(c[k] || 0, base, mx[k] || 0); });
@@ -277,7 +277,7 @@
     };
     return acc;
   }
-  var ARR = { lotes: 0, movs: 'ts', disp: 'ts', aportes: 'ts', comps: 0, seg: 0, audit: 'ts-desc', rubros: 0, cajas: 'apTs', cmovs: 'ts', staff: 0, fichas: 'ts', tareas: 0, org: 0, sellos: 'ts', cupones: 0, cuponUsos: 'ts', planes: 0, membresias: 0, irubros: 0, insumos: 0, imovs: 'ts', cultivos: 0, cultReg: 'ts', legDocs: 'ts', ctransf: 'ts', cortesx: 'ts', rhpriv: 0, rhsol: 'ts', rhliq: 'ts', promos: 0 };
+  var ARR = { lotes: 0, movs: 'ts', disp: 'ts', aportes: 'ts', comps: 0, seg: 0, audit: 'ts-desc', rubros: 0, cajas: 'apTs', cmovs: 'ts', staff: 0, fichas: 'ts', tareas: 0, org: 0, sellos: 'ts', cupones: 0, cuponUsos: 'ts', planes: 0, membresias: 0, irubros: 0, insumos: 0, imovs: 'ts', cultivos: 0, cultReg: 'ts', legDocs: 'ts', ctransf: 'ts', cortesx: 'ts', rhpriv: 0, rhsol: 'ts', rhliq: 'ts', promos: 0, ventas: 'ts' };
   Object.keys(ARR).forEach(function (col) {
     COLS[col] = arrAcc(col, function () { return CM.db[col]; }, function (v) { CM.db[col] = v; }, ARR[col]);
   });
@@ -312,7 +312,7 @@
     var m = CM.db.menu, eq = (CM.db._s && CM.db._s.eq) || 0;
     (m.versiones || []).forEach(function (x) { if (x.id == null) x.id = 'V' + x.v + '-' + eq; });
     ['altas', 'solicitudes', 'turnos', 'hcs'].forEach(function (k) { if (!Array.isArray(m[k])) m[k] = []; });
-    ['cultivos', 'cultReg', 'staff', 'fichas', 'sellos', 'tareas', 'org', 'cupones', 'cuponUsos', 'planes', 'membresias', 'irubros', 'insumos', 'imovs', 'cmovs', 'ctransf', 'cortesx', 'rhpriv', 'rhsol', 'rhliq', 'cajas', 'comps', 'seg', 'audit', 'disp', 'aportes', 'movs', 'lotes', 'rubros', 'imports', 'contactos', 'promos'].forEach(function (k) { if (!Array.isArray(CM.db[k])) CM.db[k] = []; });
+    ['cultivos', 'cultReg', 'staff', 'fichas', 'sellos', 'tareas', 'org', 'cupones', 'cuponUsos', 'planes', 'membresias', 'irubros', 'insumos', 'imovs', 'cmovs', 'ctransf', 'cortesx', 'rhpriv', 'rhsol', 'rhliq', 'cajas', 'comps', 'seg', 'audit', 'disp', 'aportes', 'movs', 'lotes', 'rubros', 'imports', 'contactos', 'promos', 'ventas'].forEach(function (k) { if (!Array.isArray(CM.db[k])) CM.db[k] = []; });
     if (!CM.db.pacientes || typeof CM.db.pacientes !== 'object') CM.db.pacientes = {};
   }
 
@@ -465,6 +465,8 @@
     }).then(function () {
       var rest2 = [];
       rechazos.forEach(function (r) { rechazar(r.it, r.err); rest2.push(r.it); });
+      /* venta de otros rubros: si el servidor rechazó la baja de stock (VTA:), la venta queda marcada y su anulación no devuelve ese stock */
+      rechazos.forEach(function (r) { if (r.it.col === 'movs' && /stock_negativo/.test(r.err || '') && r.it.data && /^VTA:/.test(r.it.data.lote || '') && CM.vtaRechazo) CM.vtaRechazo(r.it.data); });
       descartarLocal.forEach(function (d) {
         rechazar(d, 'stock_negativo');
         var c = COLS[d.col]; if (c.get()[d.id] !== undefined) { c.del(d.id); }
@@ -635,7 +637,7 @@
   CM.save = function () {
     if (N.anon || !N.ses) return;
     var eq = CM.db._s.eq;
-    CM.db.aportes.forEach(function (a) { if (a.eq == null) a.eq = eq; });
+    CM.db.aportes.forEach(function (a) { if (a.eq == null) a.eq = eq; }); (CM.db.ventas || []).forEach(function (v) { if (v.eq == null) v.eq = eq; });
     N.dirty = true; progGuardar(); progSync(1500); actualizarChip();
   };
   CM.reset = function () { /* sin datos de ejemplo en la versión con nube */ };
