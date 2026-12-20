@@ -41,16 +41,45 @@
         motivo: 'Venta ' + v.id + (orden.length > 1 ? ' (' + (i + 1) + '/' + orden.length + ')' : '') + ' · ' + its.map(function (x) { return CM.fmtNum(x.cant) + ' ' + x.n; }).join(', ') + ' · sin paciente', user: v.user, ref: v.id, derivado: true, fc: false };
     });
   }
+  /* Opción A (dueño, 2026-12-20): lo que cobra un equipo sin caja abierta (ventas y donaciones) entra a la CAJA PRINCIPAL
+     si está abierta; si no, a la caja abierta más antigua del local. Así todo llega a un cierre con sus totales por rubro.
+     Una venta entra a la próxima caja aunque se abra otro día (sólo cuenta que no esté en un cierre). */
+  var INI_HUERF = '2026-12-20';   /* las donaciones sueltas anteriores a esta regla no se mueven solas */
+  function abiertaDeEq(eq) { var c = (CM.db.cajas || []).filter(function (x) { return x.estado === 'abierta' && !x.principal && (eq == null || x.nro == null || x.nro === eq); }); return c.length ? c[c.length - 1] : null; }
+  function cajaHuerf() {
+    var p = CM.cajaPrincipal && CM.cajaPrincipal(); if (p) return p;
+    var c = (CM.db.cajas || []).filter(function (x) { return x.estado === 'abierta' && !x.principal; }).sort(function (a, b) { return String(a.apTs || a.fecha).localeCompare(String(b.apTs || b.fecha)); });
+    return c[0] || null;
+  }
+  function destVenta(v, cer) { if (cer[v.id]) return cer[v.id]; var c = abiertaDeEq(v.eq) || cajaHuerf(); return c ? c.id : ''; }
+  CM.cajaHuerfanos = cajaHuerf;
   function ventasDeCaja(cj) {
-    if (cj.principal) return [];
     var cer = cerradosRefs();
-    return ventasArr().filter(function (v) { return v.estado !== 'anulada' && v.fecha >= cj.fecha && !cer[v.id] && (v.eq == null || cj.nro == null || v.eq === cj.nro); });
+    return ventasArr().filter(function (v) { return v.estado !== 'anulada' && !cer[v.id] && destVenta(v, cer) === cj.id; });
+  }
+  /* donaciones de equipos sin caja abierta (desde INI_HUERF) → caja principal o la más antigua */
+  function apCerrados() { var o = {}; (CM.db.cajas || []).forEach(function (c) { if (c.estado === 'cerrada' && c.cierre) c.cierre.movs.forEach(function (m) { if (/^AP-/.test(m.id || '') && m.ref) o[m.ref] = 1; }); }); return o; }
+  function aportesHuerf(cj) {
+    if (!(CM.nube && CM.nube.activa) && !CM._porEquipo) return [];   /* sin nube no hay cajas por equipo: la caja ya ve todas las donaciones */
+    var h = cajaHuerf(); if (!h || h.id !== cj.id) return [];
+    var cer = apCerrados(), out = [];
+    (CM.db.aportes || []).filter(function (a) {
+      if (a.estado !== 'registrado' || a.mig || a.eq == null || cer[a.id] || !(a.fecha >= INI_HUERF)) return false;
+      var own = abiertaDeEq(a.eq); return !(own && a.fecha >= own.fecha);   /* no la toma la caja de su equipo */
+    }).forEach(function (a) {
+      if (!cj.principal && cj.nro === a.eq && a.fecha >= cj.fecha) return;   /* ya está por la regla común */
+      var partes = CM.partesAporte(a);
+      partes.forEach(function (x, i) {
+        out.push({ id: 'AP-' + a.id + (partes.length > 1 ? '-' + (i + 1) : ''), ts: a.ts, tipo: 'ingreso', cent: x.a, medio: x.m, rubroId: 'R-01', rubroN: 'Donaciones voluntarias', motivo: a.concepto + (partes.length > 1 ? ' (mixta ' + (i + 1) + '/' + partes.length + ')' : '') + ' · ' + (a.dni ? 'Legajo ' + CM.legDe(a.dni) : 'donante sin identificar') + ' · equipo ' + a.eq + ' sin caja', user: a.user, ref: a.id, derivado: true, fc: !!a.comp });
+      });
+    });
+    return out;
   }
   var movs0 = CM.cajaMovs;
   CM.cajaMovs = function (cj) {
     var ms = movs0.apply(this, arguments);
     if (cj.estado === 'cerrada' && cj.cierre) return ms;
-    var extra = []; ventasDeCaja(cj).forEach(function (v) { extra = extra.concat(partesVenta(v)); });
+    var extra = aportesHuerf(cj); ventasDeCaja(cj).forEach(function (v) { extra = extra.concat(partesVenta(v)); });
     return extra.length ? ms.concat(extra).sort(function (a, b) { return String(a.ts).localeCompare(String(b.ts)); }) : ms;
   };
   /* las ventas no son donaciones: no van a «con / sin Factura C» */
@@ -63,14 +92,12 @@
     return t;
   };
   /* caja de una venta: la cerrada que la incluye o la abierta de su equipo */
-  function cajaDeVenta(v) {
-    var cer = cerradosRefs(); if (cer[v.id]) return cer[v.id];
-    var c = (CM.db.cajas || []).filter(function (cj) { return cj.estado === 'abierta' && !cj.principal && v.fecha >= cj.fecha && (v.eq == null || cj.nro == null || v.eq === cj.nro); }).pop();
-    return c ? c.id : '';
-  }
+  /* caja de una venta: la cerrada que la incluye, la abierta de su equipo o la principal / más antigua (opción A) */
+  function cajaDeVenta(v, cer) { return destVenta(v, cer || cerradosRefs()); }
   CM.ventas = function (filtro) {
+    var cer = cerradosRefs();
     var out = ventasArr().map(function (v) {
-      return { id: v.id, ts: v.ts, fecha: v.fecha, eq: v.eq, caja: cajaDeVenta(v), user: v.user, medio: v.medio, total: v.total, recibido: v.recibido || 0, cambio: v.cambio || 0, items: v.items || [], rech: v.rech || [], anulada: v.estado === 'anulada' ? (v.anul || {}) : null, rec: v };
+      return { id: v.id, ts: v.ts, fecha: v.fecha, eq: v.eq, caja: cajaDeVenta(v, cer), user: v.user, medio: v.medio, total: v.total, recibido: v.recibido || 0, cambio: v.cambio || 0, items: v.items || [], rech: v.rech || [], anulada: v.estado === 'anulada' ? (v.anul || {}) : null, rec: v };
     });
     if (filtro) out = out.filter(filtro);
     return out.sort(function (a, b) { return String(b.ts).localeCompare(String(a.ts)); });
@@ -86,7 +113,7 @@
     return true;
   };
   /* sólo se anula desde la caja abierta de este equipo en la que entró la venta (coherente con «Caja») */
-  function cajaPropia(v) { var ab = CM.cajaAbierta && CM.cajaAbierta(); return !!(ab && v && v.caja === ab.id); }
+  function cajaPropia(v) { var ab = CM.cajaAbierta && CM.cajaAbierta(), p = CM.cajaPrincipal && CM.cajaPrincipal(); return !!(v && ((ab && v.caja === ab.id) || (p && v.caja === p.id))); }
 
   /* ---------- totales por rubro de una caja (abierta o cerrada) ---------- */
   function rfVenta() { var o = {}; (V() ? V().rubros() : []).forEach(function (r) { if (r.rf) o[r.rf] = r; }); return o; }
@@ -159,8 +186,9 @@
   function srvListo(cb) {   /* en la nube, la venta necesita supabase/10-venta-rubros.sql (colección «ventas») */
     var N = CM.nube; if (!N || !N.activa || N.anon || !N._rpc) return true;
     if (SRV.ok === true) return true;
+    try { if (localStorage.getItem('cm.ventaSrvOk') === '1') { SRV.ok = true; return true; } } catch (e) {}   /* ya dio bien una vez: se vende también sin conexión */
     if (SRV.ok === false && Date.now() - SRV.t < 60000) { CM.toast('Falta instalar en la nube la actualización «10-venta-rubros» para cobrar ventas. Avisale a Vincular Business.', true); return false; }
-    N._rpc('venta_rubros_ok', {}).then(function (r) { SRV.ok = r === true; SRV.t = Date.now(); if (cb) cb(); }, function () { SRV.ok = false; SRV.t = Date.now(); if (cb) cb(); });
+    N._rpc('venta_rubros_ok', {}).then(function (r) { SRV.ok = r === true; SRV.t = Date.now(); if (SRV.ok) { try { localStorage.setItem('cm.ventaSrvOk', '1'); } catch (e) {} } if (cb) cb(); }, function () { SRV.ok = false; SRV.t = Date.now(); if (cb) cb(); });
     return false;
   }
   CM.ventaSrv = SRV;
@@ -269,7 +297,7 @@
     CM.modal.close(true); if (enDz()) render();
     if (quiere) setTimeout(function () { CM.acts['vta-ticket']({ getAttribute: function (k) { return id; } }); }, 200);
     if (volverDisp('<div class="note ok vt-ok"><b>🛍️ Venta ' + esc(id) + ' cobrada:</b> ' + esc(money(tot)) + ' · ' + esc(medioL(medio)) + (cambio ? ' · <b>vuelto ' + esc(money(cambio)) + '</b>' : '') + ' <button class="btn sm" type="button" data-act="vta-ticket" data-id="' + esc(id) + '">' + CM.icon('print') + 'Ticket de la venta</button></div>')) return;
-    CM.modal.open({ title: 'Venta ' + id + ' cobrada', body: '<div class="kv"><div><small>Total</small><b>' + esc(money(tot)) + '</b></div><div><small>Medio</small><b>' + esc(medioL(medio)) + '</b></div>' + (cambio ? '<div><small>Vuelto a entregar</small><b>' + esc(money(cambio)) + '</b></div>' : '') + '<div><small>Caja</small><b>' + esc(cj ? cj.id : 'al abrirla') + '</b></div></div><p class="hint">Descontó el stock y ' + (cj ? 'entró a la caja' : 'entra a la caja de este equipo cuando se abra') + ' con su rubro.</p>',
+    CM.modal.open({ title: 'Venta ' + id + ' cobrada', body: '<div class="kv"><div><small>Total</small><b>' + esc(money(tot)) + '</b></div><div><small>Medio</small><b>' + esc(medioL(medio)) + '</b></div>' + (cambio ? '<div><small>Vuelto a entregar</small><b>' + esc(money(cambio)) + '</b></div>' : '') + '<div><small>Caja</small><b>' + esc(cj ? cj.id : 'al abrirla') + '</b></div></div><p class="hint">Descontó el stock y ' + (cj ? 'entró a la caja' : 'entra a la caja de este equipo cuando se abra (o a la caja principal si está abierta)') + ' con su rubro.</p>',
       footer: '<button class="btn" type="button" data-act="vta-ticket" data-id="' + esc(id) + '">' + CM.icon('print') + 'Imprimir ticket</button><button class="btn pri" type="button" data-act="modal-close">Listo</button>', focus: '.md footer .pri' });
   };
 
