@@ -2,7 +2,7 @@
  "id": "mtong",
  "nombre": "Medicinal Terps",
  "prefijo": "mtong:",
- "destino": "../../medicinal-terps/nuevo",
+ "destino": "../../medicinal-terps/equipo",
  "nube": {
   "url": "https://yhxeznyqkfmczpkjwgep.supabase.co",
   "key": "sb_publishable_IhcMKpF3ixWBGuspn3o4pg_uMdHD8OP",
@@ -258,5 +258,7 @@
   "ouvfubqmrixdbgjhzhiu",
   "Islas Malvinas"
  ],
- "css": ".side .brand img,html[data-tema] .side .brand img{max-height:64px;width:auto;max-width:100%;filter:none!important;border-radius:14px}.side .brand{justify-content:flex-start}.pub-logo img,.pub-brand img{filter:none!important}.pub-hero-bg{color:#F4CE00!important;opacity:.22}.pub-hero-bg svg,.pub-hero-bg svg *{stroke:#F4CE00!important}"
+ "css": ".side .brand img,html[data-tema] .side .brand img{max-height:64px;width:auto;max-width:100%;filter:none!important;border-radius:14px}.side .brand{justify-content:flex-start}.pub-logo img,.pub-brand img{filter:none!important}.pub-hero-bg{color:#F4CE00!important;opacity:.22}.pub-hero-bg svg,.pub-hero-bg svg *{stroke:#F4CE00!important}",
+ "frente_js": "/* Medicinal Terps · el sitio público es el frente propio de la organización (la raíz del sitio), no el menú público del sistema ONG.\n   Si el sistema del equipo va a su menú público (#/m, o sin pantalla), se abre el sitio de Medicinal Terps. El resto queda igual. */\n(function (g) {\n  'use strict';\n  function alFrente() { var h = String(g.location.hash || ''); if (h === '' || h === '#' || h === '#/' || /^#\\/m(\\/|$)/.test(h)) { g.location.replace('../'); return true; } return false; }\n  alFrente();\n  g.addEventListener('hashchange', alFrente);\n})(window);\n",
+ "sw_suma": 1
 }

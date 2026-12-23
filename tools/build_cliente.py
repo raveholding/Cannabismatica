@@ -106,6 +106,10 @@ def main(cfg_path):
     if C.get('css'):
         escribir(os.path.join(dst, 'css', 'cliente.css'), '/* Marca de ' + C['nombre'] + ' */\n' + C['css'] + '\n')
         idx = idx.replace('</head>', '<link rel="stylesheet" href="css/cliente.css?v=' + C['id'] + '1">\n</head>', 1)
+    # frente propio (opcional): la organización tiene su propio sitio público y el menú público del sistema lleva ahí
+    if C.get('frente_js'):
+        escribir(os.path.join(dst, 'js', 'frente.js'), C['frente_js'])
+        idx = idx.replace('<script src="js/cliente.js', '<script src="js/frente.js?v=1"></script>\n<script src="js/cliente.js', 1)
     # huella propia de cada archivo de esta copia (config, pre, cliente…): así nunca queda una versión vieja en caché
     import hashlib
     def _huella(m):
@@ -116,7 +120,7 @@ def main(cfg_path):
 
     # 6) service worker con caché propia
     sw = leer(os.path.join(dst, 'sw.js'))
-    sw = re.sub(r"var CACHE = 'vbong-v(\d+)';", lambda m: "var CACHE = '" + C['id'] + "-v" + m.group(1) + "';", sw)
+    sw = re.sub(r"var CACHE = 'vbong-v(\d+)';", lambda m: "var CACHE = '" + C['id'] + "-v" + str(int(m.group(1)) + int(C.get('sw_suma', 0))) + "';", sw)
     escribir(os.path.join(dst, 'sw.js'), sw)
 
     # controles: no puede quedar nada de la otra organización
