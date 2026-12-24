@@ -176,6 +176,24 @@
     if (enDz() && d.getElementById('dzTk')) { d.body.insertAdjacentHTML('beforeend', mob()); var q = d.getElementById('dzQ'); if (q && g.matchMedia('(min-width:900px)').matches) q.focus(); }
   }
   new MutationObserver(function () { if (!!d.getElementById('dzTk') !== !!d.querySelector('.dz-mob') || (!enDz() && d.querySelector('.dz-mob'))) montar(); }).observe(d.getElementById('main') || d.body, { childList: true });
+  /* Regla de Vincular Business (2026-12-24): al marcar un artículo (tocarlo, buscarlo o escanearlo) se pasa SIEMPRE a su cantidad.
+     Se escribe y con Enter vuelve al buscador. Si llega un código del lector sobre la cantidad, la línea no cambia y se agrega ese código. */
+  function aCantidad() {
+    setTimeout(function () {
+      if (!enDz() || (CM.modal && CM.modal.isOpen())) return;
+      var i = d.getElementById('dzc' + ST.sel); if (!i) return;
+      i.setAttribute('data-orig', i.value); try { i.focus(); i.select(); } catch (e) { /* nada */ }
+      if (!g.matchMedia('(min-width:900px)').matches && i.scrollIntoView) i.scrollIntoView({ block: 'center' });
+    }, 40);
+  }
+  d.addEventListener('keydown', function (e) {
+    var t = e.target; if (e.key !== 'Enter' || !t || !t.hasAttribute || !t.hasAttribute('data-dzc')) return;
+    e.preventDefault(); e.stopPropagation();
+    var v = t.value.replace(/\s+/g, ''), q = d.getElementById('dzQ');
+    if (/^\d{6,}$/.test(v)) { t.value = t.getAttribute('data-orig') || t.defaultValue; if (q) { q.value = v; ST.q = v; q.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); q = d.getElementById('dzQ'); if (q && q.value === v) { q.value = ''; ST.q = ''; } } return; }
+    t.blur();   /* si cambió, el navegador avisa el cambio una sola vez */
+    q = d.getElementById('dzQ'); if (g.matchMedia('(min-width:900px)').matches) { if (q) q.focus(); } else if (d.activeElement && d.activeElement.blur) d.activeElement.blur();
+  }, true);
   function agregar(id, q) {
     var l = CM.lote(id); if (!l) return;
     var i = ST.lines.findIndex(function (r) { return r.lote === id; }), st = CM.stockLote(id);
@@ -183,7 +201,7 @@
     var nueva = (i >= 0 ? ST.lines[i].cant : 0) + paso;
     if (nueva > st) return CM.toast('No alcanza el stock de ' + l.nombre + ': quedan ' + cantTxt(st, l) + '.', true);
     if (i >= 0) { ST.lines[i].cant = nueva; ST.sel = i; } else { ST.lines.push({ lote: id, cant: paso }); ST.sel = ST.lines.length - 1; }
-    refrescar();
+    refrescar(); aCantidad();
   }
   CM.acts['dz-add'] = function (t) { agregar(t.getAttribute('data-id')); };
   function agregarV(id, q) {
@@ -192,7 +210,7 @@
     var nueva = (i >= 0 ? ST.lines[i].cant : 0) + paso;
     if (nueva > st) return CM.toast('No alcanza el stock de ' + x.n + ': quedan ' + CM.fmtNum(st) + ' ' + (x.unidad || 'u') + '.', true);
     if (i >= 0) { ST.lines[i].cant = nueva; ST.sel = i; } else { ST.lines.push({ ins: id, cant: paso }); ST.sel = ST.lines.length - 1; }
-    refrescar();
+    refrescar(); aCantidad();
   }
   CM.dzAgregarVenta = agregarV;
   CM.acts['dz-add-v'] = function (t) { agregarV(t.getAttribute('data-id')); };
