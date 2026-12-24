@@ -5,6 +5,11 @@ Adelante está el **menú público** (REPROCANN, talleres, cursos, servicios, cl
 
 Sitio: https://raveholding.github.io/Cannabismatica/
 
+## Novedades (2026-12-24) · Mejoras de Vincular Business
+- `js/m-vbmejoras.js` (una capa: no cambia datos, permisos ni funciones): barra de arriba con los íconos y tamaños de todos los sistemas VB; menú lateral que se pliega solo, con «Dejar fijo» (por usuario y equipo); y **asistente ✨** escrito o por voz que consulta dispensas, donaciones, caja, stock, REPROCANN, solicitudes, membresías y equipo presente, según los permisos de cada usuario. Sólo lee; no muestra historias clínicas ni responde sobre dosis o tratamientos.
+- Corrección: «Donaciones de hoy» del Inicio ya no suma las donaciones quitadas. En el celular, el botón redondo de Dispensa vuelve a mostrar su ícono.
+- `clientes/medicinal-terps/`: logos que necesita `tools/build_cliente.py`.
+
 ## Novedades (2026-12-19) · Venta de otros rubros (parafernalia)
 
 - **Rubros de venta** (Inventario → pestaña «Venta de otros rubros»): «Nuevo rubro de venta» (p. ej. **Parafernalia**) y «Nuevo producto» con **precio**, unidad, stock inicial, mínimo y código de barras opcional. Cada rubro tiene su **rubro financiero** en la caja (se crea «Venta · Parafernalia» o se elige uno). Si ya existe un rubro de insumos con ese nombre y **sin insumos**, se ofrece **«Convertir en rubro de venta»** (también desde la lista de rubros de insumos; queda en la auditoría).

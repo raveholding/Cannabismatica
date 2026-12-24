@@ -47,7 +47,7 @@
   function hoyRow() {
     var db = CM.db, h = CM.hoy(), ay = CM.addDays ? CM.addDays(h, -1) : '';
     var dh = (db.disp || []).filter(function (x) { return x.fecha === h && !x.anulada; });
-    var apD = function (f) { return (db.aportes || []).filter(function (a) { return a.fecha === f && a.estado !== 'anulado' && !a.anulado; }).reduce(function (s, a) { return s + (a.cent || 0); }, 0); };
+    var apD = function (f) { return (db.aportes || []).filter(function (a) { return a.fecha === f && a.estado !== 'anulado' && a.estado !== 'quitada' && !a.anulado; }).reduce(function (s, a) { return s + (a.cent || 0); }, 0); };
     var aH = apD(h), aA = ay ? apD(ay) : 0, vr = aA ? Math.round((aH - aA) / aA * 100) : null;
     var gr = dh.filter(function (x) { return x.unidad === 'g'; }).reduce(function (s, x) { return s + (+x.cant || 0); }, 0), un = dh.filter(function (x) { return x.unidad !== 'g'; }).reduce(function (s, x) { return s + (+x.cant || 0); }, 0);
     var ult = {}; (db.fichas || []).filter(function (f) { return f.fecha === h; }).sort(function (a, b) { return String(a.ts).localeCompare(String(b.ts)); }).forEach(function (f) { ult[f.emp] = f.tipo; });

@@ -18,7 +18,7 @@ with sync_playwright() as pw:
     p.goto(U); p.wait_for_timeout(700); ev = p.evaluate
     ev("(()=>{const u=CM.db.users[0];u.activo=true;u.rol='admin';CM.ses.set(u.id);CM.db.cfg.rol='admin';CM.db.cfg.operador=u.nombre;CM.db.cajas=CM.db.cajas.filter(c=>c.estado!=='abierta');CM.save();})()")
     def ir(h): ev("location.hash='#/inicio'"); p.wait_for_timeout(80); ev("location.hash=%s" % json.dumps(h)); p.wait_for_timeout(450)
-    ir('#/caja'); p.click('[data-act=caja-abrir]'); p.wait_for_timeout(300)
+    ir('#/caja'); p.mouse.move(700, 600); p.wait_for_timeout(500); p.click('[data-act=caja-abrir]'); p.wait_for_timeout(300)
     chk(p.locator('#fCA [name=cdef]').count() == 0, 'perfil simple: abrir caja igual que siempre')
     p.click('#modalRoot [data-act=modal-close]'); p.wait_for_timeout(200)
     ir('#/cajas-suc')
