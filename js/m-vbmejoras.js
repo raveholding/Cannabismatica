@@ -142,6 +142,7 @@
     if (/\bcajas?\b|arqueo|efectivo/.test(q)) {
       if (!puede('caja') || !CM.can('caja', 'ver')) return R(NOP);
       var A = CM.cajasAbiertas ? CM.cajasAbiertas() : (CM.cajaAbierta() ? [CM.cajaAbierta()] : []); if (!A.length) return R('No hay ninguna caja abierta.', 'caja', 'Ir a la caja');
+      if (CM.cajaCiega && CM.cajaCiega()) return R('Hay una caja abierta. Para entregarla, contá los billetes con «Contar la caja».', 'caja', 'Ir a la caja');
       return R(A.slice(0, 4).map(function (c) { var o = CM.totCaja(c); return (CM.cajaNombre ? CM.cajaNombre(c) : 'Caja') + ' · abierta\nIngresos: ' + CM.fmtMoney(o.ingresos) + '\nEgresos: ' + CM.fmtMoney(o.egresos) + '\nEfectivo que debería haber: ' + CM.fmtMoney(o.esperadoEf); }).join('\n\n'), 'caja', 'Ir a la caja');
     }
     if (/quien.*(trabaj|esta|vino|ficho)|presente|fich(o|aron|aje)\b|equipo hoy/.test(q)) {
