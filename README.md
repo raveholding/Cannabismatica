@@ -245,3 +245,7 @@ Desarrollado por **VINCULAR BUSINESS** · «Tu idea, en buenas manos.» · Whats
 - Todo queda en la auditoría («Control: …»); no se modifica ningún dato anterior. El conteo a ciegas se apaga con un botón en la misma pantalla (permiso de Configuración).
 - Se genera desde `AlmacenRAVE/tools/control` (`actualizar.sh`).
 - Prueba: `python3 t/e2e_control_1225.py`.
+
+## Cartel «Algunos cambios no se guardaron en la nube» (25/12/2026)
+- Causa: el equipo de quien no tiene permiso de Menú intentaba subir el borrador del menú en cada sincronización (15 s). No se perdía nada: ese borrador no era suyo.
+- Ahora los registros únicos (configuración, organización, menú) se envían sólo con permiso. Un rechazo verdadero avisa una vez y la auditoría dice qué registro fue y por qué. Prueba: `python3 t/e2e_nube_permisos_1225.py`.

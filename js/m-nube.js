@@ -400,7 +400,11 @@
       return rest('registros?select=col,id,data,v,borrado&col=eq.' + encodeURIComponent(it.col) + '&id=eq.' + encodeURIComponent(it.id)).then(function (rows) {
         var c = COLS[it.col], key = it.col + '|' + it.id;
         if (rows && rows[0] && !rows[0].borrado) { delete s.sv[key]; delete s.h[key]; c.begin(); c.set(it.id, rows[0].data); c.end(); s.h[key] = hashObj(c.get()[it.id]); s.sv[key] = rows[0].v; }
-        else { if (c.get()[it.id] !== undefined) c.del(it.id); delete s.h[key]; delete s.sv[key]; }
+        else {
+          if (c.get()[it.id] !== undefined) c.del(it.id); delete s.h[key]; delete s.sv[key];
+          /* un registro único (menú, configuración) no se puede quitar: si el servidor no lo muestra a este rol, se da por visto para no reenviarlo cada 15 segundos (2026-12-25) */
+          if (c.get()[it.id] !== undefined) s.h[key] = hashObj(c.get()[it.id]);
+        }
       }).catch(function () { /* reintenta en el próximo ciclo */ });
     }));
   }
@@ -412,9 +416,17 @@
     s.rech.unshift({ ts: new Date().toISOString(), col: it.col, id: it.id, err: String(err || ''), txt: msgErr(err) || String(err || '') });
     if (s.rech.length > 50) s.rech.length = 50;
   }
+  /* registros únicos que cada rol puede subir (igual que en el servidor). Sin permiso no se envían ni se avisa: queda lo del servidor */
+  var SUBE = { cfg: ['ajustes'], ong: ['ajustes', 'menu'], m_draft: ['menu'], m_pub: ['menu'] };
+  function sinPermisoUnico(d) { return !!SUBE[d.col] && !SUBE[d.col].some(function (m) { return CM.can(m, 'oper'); }); }
   function empujar() {
     var s = CM.db._s;
-    var difs = diferencias();
+    var todas = diferencias(), ajenas = todas.filter(sinPermisoUnico), difs = todas.filter(function (d) { return !sinPermisoUnico(d); });
+    if (ajenas.length) return restaurarDelServidor(ajenas).then(function () { return enviarDifs(difs); });
+    return enviarDifs(difs);
+  }
+  function enviarDifs(difs) {
+    var s = CM.db._s;
     if (!difs.length) return Promise.resolve({ enviados: 0, rechazados: 0 });
     var restaurar = [], enviar = [], descartarLocal = [];
     difs.forEach(function (d) {
@@ -475,7 +487,7 @@
       restaurar.forEach(function (d) { rechazar(d, 'no_se_borra'); });
       if (rechazos.length || descartarLocal.length || restaurar.length) {
         N.avisoRech = true;
-        CM.audit('Cambios rechazados por el servidor', (rechazos.length + descartarLocal.length + restaurar.length) + ' registro(s); ver Nube');
+        CM.audit('Cambios rechazados por el servidor', (rechazos.length + descartarLocal.length + restaurar.length) + ' registro(s); ver Nube · ' + rechazos.map(function (r) { return [r.it, r.err]; }).concat(descartarLocal.map(function (d) { return [d, 'stock_negativo']; }), restaurar.map(function (d) { return [d, 'no_se_borra']; })).slice(0, 4).map(function (x) { return nombreCol(x[0].col) + (x[0].col === 'pacientes' ? '' : ' ' + x[0].id) + ': ' + String(x[1] || '').slice(0, 40); }).join(' · '));
       }
       return restaurarDelServidor(rest2.concat(restaurar)).then(function () { return stats; });
     });
@@ -595,7 +607,10 @@
     if (N.enCurso || N.anon || !N.ses) return Promise.resolve();
     N.enCurso = true; N.estadoTxt = 'Sincronizando…'; actualizarChip();
     var s = CM.db._s, primera = !s.cur && !s.ini, rolCambio = false;
-    return (N.ses.exp - Date.now() < 90000 ? refrescar() : Promise.resolve()).then(function () { return Date.now() - (N._meTs || 0) < 20000 ? false : refreshMe(); }).then(function (c) { rolCambio = c; return traer(); }).then(function (r) {
+    return (N.ses.exp - Date.now() < 90000 ? refrescar() : Promise.resolve()).then(function () { return Date.now() - (N._meTs || 0) < 20000 ? false : refreshMe(); }).then(function (c) { rolCambio = c;
+      /* si a este usuario le cambiaron el rol o los permisos, vuelve a leer todo: puede haber registros que antes no veía */
+      var rv = N.ses.me.rol + '|' + hashObj((CM.db.perms || {})[N.ses.me.rol] || {}); if (s.rv && s.rv !== rv) s.cur = 0; s.rv = rv;
+      return traer(); }).then(function (r) {
       if (rolCambio) r.cambios.rol = 1;
       if (primera) {
         s.ini = true;
