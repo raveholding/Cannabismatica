@@ -233,3 +233,8 @@ Desarrollado por **VINCULAR BUSINESS** · «Tu idea, en buenas manos.» · Whats
 - `index.html` ahora se **genera** con `python3 tools/build.py` a partir de `dev.html` (la fuente, un archivo por módulo): un solo JS minificado (`js/app.min.js`, 25 archivos → 1, ~190 KB comprimido) y un solo CSS (`css/app.min.css`), con el nombre versionado por su contenido. **Editar siempre `dev.html` y los módulos de `js/`, y volver a correr el armado antes de publicar.**
 - `sw.js` (service worker, sólo en el sitio publicado): la segunda vez el sistema abre desde el equipo; la página y `config.js` se piden primero a la red (si tarda más de 4 s se usa lo guardado); nunca toca pedidos a Supabase ni a Google.
 - Pruebas: las de módulos usan `dev.html`; `t/_bundle_smoke.py` (55) prueba el armado y `t/_sw_check.py` el service worker (también sin red).
+
+## Asistente de Vincular Business (25/12/2026)
+- Mismo asistente que Almacén RAVE (núcleo y cambio de precios compartidos): pestañas «Hablar» y «Avisos», voz con Alt + V mantenido o 🎤, y cambio de aportes y precios con confirmación y registro en la auditoría.
+- Respeta los permisos de cada usuario, no muestra historias clínicas, no da indicaciones de dosis y los avisos no nombran pacientes. Las respuestas se arman en el equipo; el micrófono usa el servicio de voz del navegador.
+- Se genera con `python3 <AlmacenRAVE>/tools/ong/armar.py js/m-asistente.js` y después `python3 tools/build.py`. Los datos se conectan en `js/m-vbmejoras.js`. Prueba: `t/e2e_asistente_1225.py`.

@@ -1,7 +1,7 @@
 /* Sistema VB ONG · Mejoras de Vincular Business (2026-12-24), iguales a las de la demo de ONG y al resto de los sistemas:
    1) barra superior con los mismos botones e íconos · 2) menú lateral que se pliega solo o queda fijo · 3) asistente con voz.
-   Es una capa: no cambia dispensas, donaciones, caja, pacientes ni datos. El asistente sólo LEE lo que ya está en pantalla para
-   ese usuario (mismos permisos y módulos); no muestra historias clínicas ni da indicaciones médicas. Las respuestas se arman en
+   Es una capa: no cambia dispensas, donaciones, caja, pacientes ni datos. El asistente consulta lo que ese usuario puede ver
+   (mismos permisos y módulos) y, con permiso y confirmación, cambia aportes y precios; no muestra historias clínicas ni da indicaciones médicas. Las respuestas se arman en
    el equipo. Si se usa el micrófono, el audio lo pasa a texto el servicio de voz del navegador. */
 (function (g) {
   'use strict';
@@ -125,7 +125,7 @@
     var q = Nz(t), db = CM.db, h = CM.hoy(), l; if (!q) return R('Decime qué necesitás.');
     if (/\b(dosis|dosificar|gotas|recet\w*|diagnostic\w*|sintoma\w*|contraindic\w*|interaccion\w*|efectos?|embaraz\w*|tomar|recomend\w+ (para|si)|sirve para|cura)\b/.test(q) || /\bque (cepa|aceite|flor|genetica)\b.*\b(para|dolor|dormir)\b/.test(q)) return R('Eso lo tiene que responder el equipo médico. No doy indicaciones de tratamiento ni de dosis.');
     if (/historia clinica|patologia|enfermedad/.test(q) && !/^(abri|abrir|abrime|ir a|anda a|llevame a)\b/.test(q)) return R('Los datos de salud no se muestran acá. Se ven en la ficha del paciente, con el permiso que corresponde.', puede('pacientes') && 'pacientes', 'Ir a Pacientes');
-    if (/\b(ayuda|que podes|que sabes|que puedo)\b/.test(q)) return R('Podés preguntarme, por ejemplo:\n• ¿Cuánto se dispensó hoy?\n• ¿Cómo está la caja?\n• ¿Cuánto queda de un lote o producto?\n• ¿Quién tiene el REPROCANN vencido?\n• ¿Quién está trabajando?\n• Abrir pacientes');
+    if (/\b(ayuda|que podes|que sabes|que puedo)\b/.test(q)) return R('Podés preguntarme, por ejemplo:\n• ¿Cuánto se dispensó hoy?\n• ¿Cómo está la caja?\n• ¿Cuánto queda de un lote o producto?\n• ¿Quién tiene el REPROCANN vencido?\n• ¿Quién está trabajando?\n• Abrir pacientes\n• Cambiá el aporte de un producto a 2500\n• ¿Qué hay pendiente?');
     var ir = /^(abri|abrir|abrime|ir a|anda a|llevame a|mostrame|entrar a)\s*(la|el|los|las|a)?\s*(.*)$/.exec(q);
     if (ir && ir[3]) {
       var k = ir[3], P = CM.NAV.filter(function (n) { return n[0] !== '-'; }).concat([['cierre', 'Arqueo y cierre', '', 'cierre'], ['cajas-cerradas', 'Cajas cerradas', '', 'cerradas']]);
@@ -189,42 +189,79 @@
     return R('No encontré eso. Probá con «¿cuánto se dispensó hoy?», «¿cómo está la caja?» o el nombre de un producto o paciente.');
   }
   CM.asisResponde = responde;
-  var box = null, voz = false, rec = null, de = null;
-  function habla(t) { try { g.speechSynthesis.cancel(); if (!voz || !t) return; var u = new g.SpeechSynthesisUtterance(t.replace(/\$ ?([\d.]+)(,00)?/g, function (m, n) { return n.replace(/\./g, '') + ' pesos'; }).replace(/\bGr\./g, 'gramos').replace(/\bUnd\./g, 'unidades').replace(/•|·/g, ',')); u.lang = 'es-AR'; g.speechSynthesis.speak(u); } catch (e) { /* sin voz */ } }
-  function burb(t, yo, r) {
-    var x = d.createElement('div'); x.className = 'am' + (yo ? ' yo' : ''); x.textContent = t;
-    if (r && r.b && (r.go || r.pac)) { x.appendChild(d.createElement('br')); var a = d.createElement('a'); a.href = r.pac ? '#/paciente/' + encodeURIComponent(r.pac) : '#/' + r.go; a.textContent = r.b + ' →'; a.onclick = function () { if (r.pac || !PC()) abre(false); }; x.appendChild(a); }
-    var b = box.querySelector('.ab'); b.appendChild(x); b.scrollTop = 1e6;
+  /* ---------- el asistente de Vincular Business (js/m-asistente.js) con los datos de esta organización ---------- */
+  var ASN = g.VBAsis.ASN;
+  function gest() { return puede('caja') && CM.can('caja', 'edit'); }
+  function porU(u) { return u === 'g' ? ' el gramo' : u === 'ml' ? ' el mililitro' : ' la unidad'; }
+  function avisosONG() {
+    var db = CM.db, h = CM.hoy(), ah = Date.now(), out = [], vS = puede('trazabilidad') || puede('dispensa'), vT = puede('trazabilidad') ? 'trazabilidad' : 'dispensa';
+    var add = function (clave, tag, tipo, t, a, scr) { out.push({ id: ASN.hash(clave), clave: clave, tag: tag, tipo: tipo, t: t, a: a, scr: scr }); };
+    /* productos de otros rubros y cajas: las mismas reglas que en el resto de los sistemas */
+    var ps = CM.VTA ? CM.VTA.prods().filter(function (x) { return x.activo !== false; }).map(function (x) { return { id: x.id, name: x.n, unit: 'u', price: x.precio || 0, cost: 0, stock: CM.VTA.stock(x.id), rubro: x.rubro }; }) : [];
+    var vs = CM.ventas ? CM.ventas(function (v) { return !v.anulada; }).map(function (v) { return { status: 'ok', ts: Date.parse(v.ts) || 0, total: v.total || 0, items: (v.items || []).map(function (i) { return { pid: i.ins, qty: i.cant, price: i.precio, name: i.n }; }) }; }) : [];
+    var vC = puede('caja') && CM.can('caja', 'ver'), cs = db.cajas || [];
+    ASN.avisos({ ahora: ah, comida: false, prods: ps, ventas: vs, lotes: [], pend: [],
+      turnos: vC ? cs.filter(function (c) { return c.estado === 'abierta' && !c.principal; }).map(function (c) { return { id: c.id, caja: c.nro != null ? c.nro : c.id, openedAt: Date.parse(c.apTs) || 0 }; }) : [],
+      cierres: vC && gest() ? cs.filter(function (c) { return c.cierre && c.cierre.dif; }).map(function (c) { return { id: c.id, caja: c.principal ? 'principal' : c.nro != null ? c.nro : c.id, ts: Date.parse(c.cierre.ts) || 0, data: { diff: c.cierre.dif } }; }) : []
+    }).forEach(function (a) {
+      if (a.tipo === 'stock' ? !vS : a.tipo === 'quieto' || a.tipo === 'combo' ? !gest() : a.tipo !== 'caja') return;
+      a.scr = a.tipo === 'caja' ? (/^cierre/.test(a.clave) ? 'cajas-cerradas' : 'caja') : puede('inventario') ? 'inventario' : 'dispensa'; out.push(a);
+    });
+    if (vS) {
+      /* preparados: cuánto alcanza según lo dispensado en 14 días (se suman los lotes del mismo nombre) */
+      var G = {}, de14 = CM.addDays(h, -13);
+      lotes().forEach(function (l) { if (!l.ing) return; var k = Nz(l.n), o = G[k] = G[k] || { n: l.n, u: l.u, c: 0, d: 0, min: 0, L: {} }; o.c += l.c; o.min = Math.max(o.min, l.min); o.L[l.l] = 1; });
+      var dL = {}; (db.disp || []).forEach(function (x) { if (!x.anulada && x.fecha >= de14 && x.fecha <= h) dL[x.lote] = (dL[x.lote] || 0) + (+x.cant || 0); });
+      var R = [], min = 0; Object.keys(G).forEach(function (k) { var o = G[k]; Object.keys(o.L).forEach(function (l) { o.d += dL[l] || 0; }); var dl = o.d > 0 ? Math.max(0, o.c) / (o.d / 14) : Infinity; if (dl <= 7) R.push([dl, o, k]); else if (o.min > 0 && o.c <= o.min) min++; });
+      R.sort(function (a, b) { return a[0] - b[0]; });
+      R.slice(0, 5).forEach(function (r) { var o = r[1], dd = Math.round(r[0]); add('lote:' + r[2] + ':' + h, r[0] <= 3 ? 'Urgente' : 'Resumen', 'stock', o.n + ': ' + (o.c <= 0 ? 'sin stock' : 'quedan ' + cn(Math.round(o.c * 100) / 100) + ' ' + o.u + ', alcanza para ' + (dd < 1 ? 'hoy' : pl(dd, 'día', 'días'))) + '. Se dispensaron ' + cn(Math.round(o.d * 100) / 100) + ' ' + o.u + ' en 14 días.', 'Ingresá el próximo lote o avisá a los pacientes que lo retiran.', vT); });
+      if (min) add('min:' + min + ':' + h, 'Resumen', 'stock', pl(min, 'preparado llegó', 'preparados llegaron') + ' al stock mínimo.', 'Revisá el stock y prepará la reposición.', vT);
+    }
+    if (puede('reprocann')) {
+      var v = 0, w = 0; pacs().forEach(function (p) { var e = CM.estadoRep(p.reprocann); if (e.k === 'vencido') v++; else if (e.k === 'valido' && e.prox) w++; });
+      if (v) add('rep:' + v + ':' + h, 'Urgente', 'rep', pl(v, 'paciente tiene', 'pacientes tienen') + ' el REPROCANN vencido.', 'Avisales para que lo renueven antes del próximo retiro.', 'reprocann');
+      if (w) add('repp:' + w + ':' + h, 'Resumen', 'rep', pl(w, 'REPROCANN está', 'REPROCANN están') + ' por vencer.', 'Escribiles hoy y se ahorran el apuro.', 'reprocann');
+    }
+    if (puede('solicitudes')) { var m = db.menu || {}, n = (m.hcs || []).filter(function (x) { return x.estado === 'pendiente'; }).length + (m.turnos || []).filter(function (x) { return x.estado === 'solicitado'; }).length; if (n) add('sol:' + n + ':' + h, 'Urgente', 'pend', pl(n, 'solicitud espera', 'solicitudes esperan') + ' respuesta.', 'Contestalas desde Solicitudes.', 'solicitudes'); }
+    if (puede('fidelizacion')) { var q = (db.membresias || []).filter(function (x) { return CM.estadoMemb(x) === 'vencida'; }).length; if (q) add('cuota:' + q + ':' + h, 'Resumen', 'pend', pl(q, 'cuota de socio está vencida', 'cuotas de socios están vencidas') + '.', 'Mandales el recordatorio.', 'fidelizacion'); }
+    if (gest() && CM.diasSinCaja && CM.can('cerradas', 'ver')) { var dc = CM.diasSinCaja().length; if (dc) add('sincaja:' + dc + ':' + h, 'Resumen', 'caja', pl(dc, 'día tiene', 'días tienen') + ' donaciones sin caja cerrada.', 'Revisalo en Cajas cerradas.', 'cajas-cerradas'); }
+    if (gest() && puede('dispensaciones')) { var a1 = CM.addDays(h, -1), g1 = {}, nn = 0; (db.disp || []).forEach(function (x) { if (!x.anulada && x.fecha === a1 && !g1[x.grupo || x.id]) { g1[x.grupo || x.id] = 1; nn++; } }); if (nn) add('ayer:' + a1, 'Resumen', 'ventas', 'Ayer se hicieron ' + pl(nn, 'dispensa', 'dispensas') + '.', 'El detalle está en el historial.', 'dispensaciones'); }
+    return out;
   }
-  function pregunta(t) { t = String(t || '').trim().slice(0, 200); if (!t) return; burb(t, 1); var r; try { r = responde(t); } catch (e) { r = { m: 'No pude resolver esa consulta. Probá con otras palabras.' }; } burb(r.m, 0, r); habla(r.m); }
-  function sug() { return [puede('dispensaciones') && '¿Cuánto se dispensó hoy?', puede('caja') && '¿Cómo está la caja?', puede('trazabilidad') && '¿Qué tiene stock bajo?', puede('reprocann') && 'REPROCANN vencidos', '¿Qué hay pendiente?'].filter(Boolean).slice(0, 4); }
-  function crea() {
-    box = d.createElement('section'); box.id = 'asis'; box.hidden = true; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Asistente');
-    box.innerHTML = '<div class="ah">' + im('✨') + '<b>Asistente</b><button type="button" class="btn sm" id="asV" title="Leer las respuestas en voz alta" aria-label="Leer las respuestas en voz alta" aria-pressed="false">🔈</button><button type="button" class="btn sm" id="asX" title="Cerrar" aria-label="Cerrar">✕</button></div><div class="ab" aria-live="polite"></div><div class="as"></div><form><input class="in" id="asQ" autocomplete="off" maxlength="200" placeholder="Preguntame algo" aria-label="Tu pregunta"><button type="button" class="btn" id="asM" title="Hablar" aria-label="Hablar">🎤</button><button class="btn pri" title="Enviar" aria-label="Enviar">➤</button></form>';
-    d.body.appendChild(box);
-    box.querySelector('#asX').onclick = function () { abre(false); };
-    box.querySelector('form').addEventListener('submit', function (e) { e.preventDefault(); e.stopPropagation(); var i = box.querySelector('#asQ'); pregunta(i.value); i.value = ''; });
-    box.querySelector('#asV').onclick = function (e) { voz = !voz; e.currentTarget.setAttribute('aria-pressed', String(voz)); e.currentTarget.textContent = voz ? '🔊' : '🔈'; if (!voz) habla(''); };
-    var SR = g.SpeechRecognition || g.webkitSpeechRecognition, m = box.querySelector('#asM');
-    if (!SR) m.style.display = 'none'; else m.onclick = function () {
-      if (rec) { rec.stop(); return; } rec = new SR(); rec.lang = 'es-AR'; rec.interimResults = false; m.classList.add('oye');
-      rec.onresult = function (e) { pregunta(e.results[0][0].transcript); }; rec.onerror = function (e) { if (e.error === 'not-allowed') CM.toast('Permití el micrófono para hablar con el asistente.', true); };
-      rec.onend = function () { rec = null; m.classList.remove('oye'); }; try { rec.start(); } catch (e) { rec = null; m.classList.remove('oye'); }
-    };
-  }
-  function abre(v) {
-    if (v && (pub() || (CM.sesionOk && !CM.sesionOk()))) return; if (!box) { if (!v) return; crea(); }
-    if (v) { var q = quien(); if (de !== q) { de = q; box.querySelector('.ab').innerHTML = ''; burb('Hola. ¿Qué necesitás?'); }
-      box.querySelector('.as').innerHTML = sug().map(function (x) { return '<button type="button">' + esc(x) + '</button>'; }).join(''); box.querySelectorAll('.as button').forEach(function (b) { b.onclick = function () { pregunta(b.textContent); }; });
-      var pop = d.getElementById('uxAvisos'); if (pop && !pop.hidden && d.getElementById('uxBell')) d.getElementById('uxBell').click(); }
-    box.hidden = !v; var bt = d.getElementById('asisBtn'); if (bt) bt.setAttribute('aria-expanded', String(!!v));
-    if (v) { if (PC()) box.querySelector('#asQ').focus(); } else { habla(''); if (rec) rec.stop(); }
-  }
-  CM.acts.asis = function () { abre(!box || box.hidden); };
-  d.addEventListener('keydown', function (e) { if (e.key === 'Escape' && box && !box.hidden && !(CM.modal && CM.modal.isOpen())) abre(false); });
+  function pLote(l) { return CM.sugLote ? CM.sugLote(l) : l.sug || 0; }
+  var AS = g.VBAsis.crear({
+    clave: 'ong', clase: 'btn sm', vars: '--aL:var(--bd);--aS:var(--s2);--aA:var(--ac)', im: im, quien: quien, responde: responde, avisos: avisosONG,
+    ok: function () { return !pub() && !(CM.sesionOk && !CM.sesionOk()) && !!CM.db; }, modal: function () { return !!(CM.modal && CM.modal.isOpen()); },
+    ocupado: function () { return (CM.modal && CM.modal.isOpen()) || /^#\/dispensa\b/.test(g.location.hash); }, nombre: function () { return ''; },
+    toast: function (m, mal) { CM.toast(m, !!mal); }, ir: function (k) { g.location.hash = '#/' + k; }, paciente: function (k) { g.location.hash = '#/paciente/' + encodeURIComponent(k); },
+    sug: function () { return [puede('dispensaciones') && '¿Cuánto se dispensó hoy?', puede('caja') && '¿Cómo está la caja?', puede('reprocann') && 'REPROCANN vencidos', (CM.can('trazabilidad', 'edit') || CM.can('inventario', 'edit')) && 'Cambiar un precio', '¿Qué hay pendiente?'].filter(Boolean).slice(0, 5); },
+    alAbrir: function () { var pop = d.getElementById('uxAvisos'); if (pop && !pop.hidden && d.getElementById('uxBell')) d.getElementById('uxBell').click(); },
+    precios: {
+      puede: function () { return CM.can('trazabilidad', 'edit') || CM.can('inventario', 'edit') ? '' : 'Tu usuario no puede cambiar aportes ni precios. Pedíselo a la administración.'; },
+      lista: function () {
+        var o = {}, L = [];
+        if (CM.can('trazabilidad', 'edit')) CM.lotesVivos().slice().sort(function (a, b) { return String(b.ingreso || '').localeCompare(String(a.ingreso || '')); }).forEach(function (l) { var k = CM.norm(l.nombre || ''); if (o[k]) { o[k].k++; o[k].nota = 'Se aplica a los ' + o[k].k + ' lotes con ese nombre.'; return; } L.push(o[k] = { id: 'L:' + l.id, n: l.nombre, p: pLote(l), por: porU(l.unidad), tipo: 'aporte sugerido', k: 1 }); });
+        if (CM.VTA && CM.can('inventario', 'edit')) CM.VTA.prods().forEach(function (x) { if (x.activo !== false) L.push({ id: 'V:' + x.id, n: x.n, p: x.precio || 0, por: porU(x.unidad), tipo: 'precio' }); });
+        return L;
+      },
+      aplicar: function (id, nv) {
+        if (id[0] === 'V') { var x = CM.VTA.prod(id.slice(2)); if (!x || !CM.can('inventario', 'edit')) return 'No pude cambiarlo. No se modificó nada.'; var an = x.precio || 0; x.precio = nv; CM.audit('Producto de venta editado', x.id + ' · ' + x.n + ' · precio ' + CM.fmtMoney(an) + ' → ' + CM.fmtMoney(nv) + ' · con el asistente'); }
+        else {
+          var l = CM.lote(id.slice(2)); if (!l || !CM.can('trazabilidad', 'edit')) return 'No pude cambiarlo. No se modificó nada.';
+          var T = CM.db.lotes.filter(function (y) { return CM.norm(y.nombre) === CM.norm(l.nombre); });
+          T.forEach(function (y) { var a = y.sug || 0; if (a === nv) return; (y.sugHist = y.sugHist || []).push({ ts: new Date().toISOString(), user: CM.db.cfg.operador, antes: a, despues: nv, motivo: 'Con el asistente' }); y.sug = nv; });
+          CM.audit('Aporte sugerido', T.map(function (y) { return y.id; }).join(', ') + ' · ' + l.nombre + ' · ' + CM.fmtMoney(nv) + porU(l.unidad) + ' · con el asistente');
+        }
+        CM.save(); if (!(CM.modal && CM.modal.isOpen())) CM.render(); return '';
+      }
+    }
+  });
+  CM.asis = AS; CM.acts.asis = function () { AS.alternar(); };
+  g.setTimeout(function () { try { AS.ronda(); } catch (e) { /* nada */ } }, 2500);
 
   /* ---------- enganche ---------- */
-  function todo() { try { if (pub()) { if (box && !box.hidden) abre(false); de = null; return; } barra(); menu(); } catch (e) { /* la capa nunca frena al sistema */ } }
+  var quienAnt = '';
+  function todo() { try { if (pub()) { if (AS.abierto()) AS.cerrar(); quienAnt = ''; return; } barra(); menu(); var q = quien(); if (quienAnt !== q) { quienAnt = q; if (AS.abierto()) AS.cerrar(); g.setTimeout(function () { try { AS.ronda(); } catch (e) { /* nada */ } }, 1500); } else AS.insignia(); } catch (e) { /* la capa nunca frena al sistema */ } }
   CM.afterRender = (function (prev) { return function (r) { if (prev) prev(r); todo(); }; })(CM.afterRender);
   g.setInterval(todo, 3000);
   todo();
