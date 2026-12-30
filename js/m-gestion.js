@@ -68,10 +68,10 @@
       var ts = [['todos', 'Todos <span class="pill p-mu">' + cnt.todos + '</span>' + (bajos.todos ? ' <span class="pill p-warn">' + bajos.todos + ' bajo</span>' : '')]].concat(Object.keys(CM.PRODUCTOS).map(function (k) { return [k, esc(CM.PRODUCTOS[k].n) + ' <span class="pill p-mu">' + cnt[k] + '</span>']; }));
       var arr = vivos.filter(function (l) { return f.tab === 'todos' || l.prod === f.tab; });
       return head + sec + '<section class="card">' + tabs(ts, f.tab, 'inv-tab') +
-        '<div class="row" style="margin-bottom:12px"><button class="btn sm" data-act="lote-nuevo">' + CM.icon('plus') + 'Nuevo lote</button><button class="btn sm" data-act="inv-csv">' + CM.icon('dl') + 'Exportar CSV</button></div>' +
+        '<div class="row" style="margin-bottom:12px">' + (CM.puedeLotes() ? '<button class="btn sm" data-act="lote-nuevo">' + CM.icon('plus') + 'Nuevo lote</button>' : '') + '<button class="btn sm" data-act="inv-csv">' + CM.icon('dl') + 'Exportar CSV</button></div>' +
         (arr.length ? '<div class="tw"><table><thead><tr><th>Lote</th><th>Preparado</th><th>Quimiotipo</th><th class="n">Stock</th><th class="n">Mínimo</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>' + arr.map(function (l) {
           var s = CM.stockLote(l.id);
-          return '<tr><td><b>' + esc(l.id) + '</b></td><td>' + esc(l.nombre) + '</td><td>' + esc(l.quim) + '</td><td class="n">' + esc(U.cantTxt(s, l.unidad)) + '</td><td class="n">' + esc(CM.fmtNum(l.min)) + '</td><td>' + stockPill(s, l.min) + '</td><td class="acts"><button class="btn sm" data-act="inv-aj" data-id="' + esc(l.id) + '">Ajuste rápido</button><button class="btn sm" data-act="inv-hist" data-id="' + esc(l.id) + '">Historial</button><button class="btn sm" data-act="inv-min" data-id="' + esc(l.id) + '">Mínimo</button>' + (CM.can('trazabilidad', 'edit') ? '<button class="btn sm" data-act="lote-editar" data-id="' + esc(l.id) + '">' + CM.icon('edit') + 'Editar</button><button class="btn sm bad" data-act="lote-borrar" data-id="' + esc(l.id) + '" aria-label="Borrar el lote ' + esc(l.id) + '">' + CM.icon('trash') + '</button>' : '') + '</td></tr>';
+          return '<tr><td><b>' + esc(l.id) + '</b></td><td>' + esc(l.nombre) + '</td><td>' + esc(l.quim) + '</td><td class="n">' + esc(U.cantTxt(s, l.unidad)) + '</td><td class="n">' + esc(CM.fmtNum(l.min)) + '</td><td>' + stockPill(s, l.min) + '</td><td class="acts">' + (CM.can('inventario', 'oper') ? '<button class="btn sm" data-act="inv-aj" data-id="' + esc(l.id) + '">Ajuste rápido</button>' : '') + '<button class="btn sm" data-act="inv-hist" data-id="' + esc(l.id) + '">Historial</button>' + (CM.can('inventario', 'edit') ? '<button class="btn sm" data-act="inv-min" data-id="' + esc(l.id) + '">Mínimo</button>' : '') + (CM.can('trazabilidad', 'edit') ? '<button class="btn sm" data-act="lote-editar" data-id="' + esc(l.id) + '">' + CM.icon('edit') + 'Editar</button><button class="btn sm bad" data-act="lote-borrar" data-id="' + esc(l.id) + '" aria-label="Borrar el lote ' + esc(l.id) + '">' + CM.icon('trash') + '</button>' : '') + '</td></tr>';
         }).join('') + '</tbody></table></div>' : U.tablaVacia('No hay lotes en este rubro.')) + '</section>';
     }
     // insumos
@@ -114,6 +114,7 @@
     modalAjuste('Ingreso / egreso · ' + x.n, '<input type="hidden" name="k" value="ins"><input type="hidden" name="id" value="' + esc(x.id) + '">', '<div class="card flat">Stock actual: <b>' + esc(CM.fmtNum(stockIns(x.id))) + ' ' + esc(x.unidad) + '</b></div>');
   };
   CM.forms['inv-aj'] = function (f) {
+    if (!CM.need('inventario', 'oper')) return;
     var e = f.elements, cant = CM.parseCant(e.cant.value), motivo = e.motivo.value.trim(), signo = e.tipo.value === 'mas' ? 1 : -1;
     if (isNaN(cant) || cant <= 0) return fail(f, 'cant', 'Cantidad inválida.');
     if (motivo.length < 4) return fail(f, 'motivo', 'Escribí el motivo: es obligatorio.');
@@ -151,6 +152,7 @@
     CM.modal.open({ title: 'Stock mínimo · ' + l.nombre, body: '<form id="fMN" data-form="inv-min" class="f" novalidate><input type="hidden" name="id" value="' + esc(l.id) + '">' + fl('Alertar cuando el stock llegue a (' + l.unidad + ')', '<input class="in num" name="min" inputmode="decimal" placeholder="0" value="' + esc(l.min) + '">') + '<p class="err" role="alert" data-err></p></form>', footer: '<button class="btn" data-act="modal-close">Cancelar</button><button class="btn pri" type="submit" form="fMN">Guardar</button>' });
   };
   CM.forms['inv-min'] = function (f) {
+    if (!CM.need('inventario', 'edit')) return;
     var l = CM.lote(f.elements.id.value), v = CM.parseCant(f.elements.min.value);
     if (isNaN(v)) return fail(f, 'min', 'Valor inválido.');
     CM.audit('Stock mínimo', l.id + ' · ' + l.min + ' → ' + v); l.min = v; CM.save(); CM.modal.close(true); render();

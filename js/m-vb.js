@@ -111,7 +111,14 @@
   };
 
   /* ---------- Solicitudes del menú público: al instante y con aviso ---------- */
-  var AV_KEY = 'cm.vb.avisos.vistos', primera = true;
+  var AV_KEY = 'cm.vb.avisos.vistos', primera = true, sesAv = null;
+  /* en el celular (app instalada) Chrome no deja usar «new Notification»: hay que mostrarla con el service worker */
+  function notificar(t, s, tag) {
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+    var o = { body: s, tag: tag, icon: 'assets/icon-192.png', badge: 'assets/icon-192.png', renotify: true, vibrate: [200, 80, 200], data: { h: '#/solicitudes' } };
+    function comun() { try { var n = new Notification(t, o); n.onclick = function () { try { g.focus(); location.hash = '#/solicitudes'; n.close(); } catch (e) { /* nada */ } }; } catch (e) { /* nada */ } }
+    try { if (!navigator.serviceWorker) return comun(); navigator.serviceWorker.getRegistration().then(function (r) { if (r && r.active && r.showNotification) return r.showNotification(t, o); comun(); }).catch(comun); } catch (e) { comun(); }
+  }
   function vistos() { try { return JSON.parse(localStorage.getItem(AV_KEY) || '[]'); } catch (e) { return []; } }
   function guardarVistos(a) { try { localStorage.setItem(AV_KEY, JSON.stringify(a.slice(-500))); } catch (e) { /* nada */ } }
   function pendientes() {
@@ -126,9 +133,9 @@
   function sonar() { try { var C = g.AudioContext || g.webkitAudioContext; if (!C) return; var ac = new C(), o = ac.createOscillator(), gg = ac.createGain(); o.type = 'sine'; o.frequency.value = 880; gg.gain.setValueAtTime(0.0001, ac.currentTime); gg.gain.exponentialRampToValueAtTime(0.25, ac.currentTime + 0.02); gg.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + 0.5); o.connect(gg); gg.connect(ac.destination); o.start(); o.stop(ac.currentTime + 0.55); o.onended = function () { try { ac.close(); } catch (e) { /* nada */ } }; } catch (e) { /* nada */ } }
   function banner(x) {
     var w = d.getElementById('vbAvisos'); if (!w) { w = d.createElement('div'); w.id = 'vbAvisos'; w.setAttribute('role', 'status'); w.setAttribute('aria-live', 'polite'); d.body.appendChild(w); }
-    var el = d.createElement('div'); el.className = 'vb-av';
-    el.innerHTML = '<span class="vb-av-i" aria-hidden="true">📥</span><div><b>' + esc(x.t) + '</b><small>' + esc(x.s) + '</small></div><a class="btn sm pri" href="#/solicitudes">Ver</a><button type="button" class="vb-av-x" aria-label="Cerrar aviso">×</button>';
-    el.querySelector('.vb-av-x').onclick = function () { el.remove(); };
+    var el = d.createElement('div'); el.className = 'vb-nt';
+    el.innerHTML = '<span class="vb-nt-i" aria-hidden="true">📥</span><div><b>' + esc(x.t) + '</b><small>' + esc(x.s) + '</small></div><a class="btn sm pri" href="#/solicitudes">Ver</a><button type="button" class="vb-nt-x" aria-label="Cerrar aviso">×</button>';
+    el.querySelector('.vb-nt-x').onclick = function () { el.remove(); };
     el.querySelector('a').onclick = function () { el.remove(); };
     w.appendChild(el); setTimeout(function () { if (el.parentNode) el.remove(); }, 60000);
   }
@@ -137,13 +144,20 @@
     banner(x);
     if (c.sonido) sonar();
     if (c.voz) hablar(x.voz);
-    if (c.noti && typeof Notification !== 'undefined' && Notification.permission === 'granted') { try { var n = new Notification('📥 ' + x.t, { body: x.s + ' · ' + ((CM.db.ong && CM.db.ong.nombre) || 'Sistema VB'), tag: 'cm-' + x.id }); n.onclick = function () { try { g.focus(); location.hash = '#/solicitudes'; n.close(); } catch (e) { /* nada */ } }; } catch (e) { /* nada */ } }
+    if (c.noti) notificar('📥 ' + x.t, x.s + ' · ' + ((CM.db.ong && CM.db.ong.nombre) || 'Sistema VB'), 'cm-' + x.id);
     try { CM.audit('Aviso de solicitud', x.t + ' · ' + x.s); } catch (e) { /* nada */ }
   }
   function revisarAvisos() {
     if (!CM.db || !CM.db.menu || !d.querySelector('#nav a[href="#/solicitudes"]')) return;
     var vs = vistos(), p = pendientes(), nuevos = p.filter(function (x) { return vs.indexOf(x.id) < 0; });
-    if (primera) { primera = false; if (nuevos.length) guardarVistos(vs.concat(nuevos.map(function (x) { return x.id; }))); return; }   /* al abrir el sistema no repite los que ya estaban */
+    var nn = N(); if (nn.ses !== sesAv) { sesAv = nn.ses; primera = true; }
+    if (primera) {   /* al entrar: un solo aviso con lo que llegó mientras el sistema estaba cerrado */
+      if (nn.activa && nn.ses && nn.ses.at && (nn.enCurso || !nn.ultSync)) return;
+      primera = false; if (!nuevos.length) return;
+      guardarVistos(vs.concat(nuevos.map(function (x) { return x.id; })));
+      if (nuevos.length > 1) banner({ t: nuevos.length + ' solicitudes para atender', s: 'Llegaron mientras no estabas' }); else banner(nuevos[0]);
+      if (cfgAv().sonido) sonar(); return;
+    }
     if (!nuevos.length) return;
     guardarVistos(vs.concat(nuevos.map(function (x) { return x.id; })));
     nuevos.slice(0, 3).forEach(avisar);
@@ -155,6 +169,7 @@
   function cicloYa() { var n = N(); if (!sesionOk() || n.enCurso) return; try { n._i.ciclo(); } catch (e) { /* nada */ } }
   function vistazo() {
     var n = N(); if (!sesionOk() || n.enCurso || !d.hidden) return;   /* visible: ya revisa cada 15 s */
+    if (Date.now() - (n.ultSync || 0) > 40000) return cicloYa();   /* minimizado: también trae lo que cargaron otros equipos */
     if (!(CM.can && (CM.can('menu', 'oper') || CM.can('pacientes', 'oper')))) return;
     try { n._i.rpc('solicitudes_listar', {}).then(function (l) { if (l && l.length) cicloYa(); }, function () { /* próximo intento */ }); } catch (e) { /* nada */ }
   }
@@ -409,9 +424,9 @@
     '@media(max-width:899px){.vb-qg{grid-template-columns:repeat(7,170px)}}' +
     '.vb-kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px}.vb-kv>div{display:flex;flex-direction:column;border-bottom:1px solid var(--bd);padding:6px 0}.vb-kv small{color:var(--mu)}@media(max-width:640px){.vb-kv{grid-template-columns:1fr}}' +
     '#vbAvisos{position:fixed;top:14px;right:14px;z-index:9999;display:flex;flex-direction:column;gap:10px;width:min(400px,calc(100vw - 28px))}' +
-    '.vb-av{display:flex;align-items:center;gap:12px;padding:14px;border-radius:16px;background:var(--s1,#fff);color:var(--tx,#111);border:2px solid var(--ac,#1F8A70);box-shadow:0 14px 40px rgba(0,0,0,.25);animation:vbav .3s ease-out}' +
-    '.vb-av>div{flex:1}.vb-av b{display:block}.vb-av small{color:var(--mu)}.vb-av-i{font-size:26px}.vb-av-x{all:unset;cursor:pointer;font-size:22px;padding:0 6px;color:var(--mu)}' +
-    '@keyframes vbav{from{transform:translateY(-12px);opacity:0}to{transform:none;opacity:1}}@media(prefers-reduced-motion:reduce){.vb-av{animation:none}}' +
+    '.vb-nt{display:flex;align-items:center;gap:12px;padding:14px;border-radius:16px;background:var(--s1,#fff);color:var(--tx,#111);border:2px solid var(--ac,#1F8A70);box-shadow:0 14px 40px rgba(0,0,0,.25);animation:vbav .3s ease-out}' +
+    '.vb-nt>div{flex:1}.vb-nt b{display:block}.vb-nt small{color:var(--mu)}.vb-nt-i{font-size:26px}.vb-nt-x{all:unset;cursor:pointer;font-size:22px;padding:0 6px;color:var(--mu)}' +
+    '@keyframes vbav{from{transform:translateY(-12px);opacity:0}to{transform:none;opacity:1}}@media(prefers-reduced-motion:reduce){.vb-nt{animation:none}}' +
     '.vb-mods{display:grid;gap:0}.vb-mod{display:flex;align-items:center;gap:14px;padding:14px 4px;border-top:1px solid var(--bd);cursor:pointer}.vb-mod:first-child{border-top:0}.vb-mi{font-size:22px;width:30px;text-align:center}.vb-mt{flex:1;display:flex;flex-direction:column}.vb-mt small{color:var(--mu)}' +
     '.vb-sw{position:relative;width:46px;height:26px;flex:none}.vb-sw input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}.vb-sw i{position:absolute;inset:0;border-radius:99px;background:#c9cec4;transition:.2s}.vb-sw i::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.2)}.vb-sw input:checked+i{background:var(--ac)}.vb-sw input:checked+i::after{transform:translateX(20px)}.vb-sw input:focus-visible+i{outline:3px solid var(--ac);outline-offset:2px}' +
     'body:not(.pub) .side .foot{display:none}#nav .dev-firma{display:none}#vbUser{margin-top:auto;display:grid;gap:10px;padding-top:12px}.vb-uc{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--bd);border-radius:14px}.vb-av{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:var(--ac);color:var(--ac-ink,#0B0E09);flex:none}' +

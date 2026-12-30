@@ -72,7 +72,11 @@ with sync_playwright() as pw:
     chk(not ev("CM.db.pacientes['99100001'].revisar"), 'se aprueba como cualquier solicitud')
     # rol sin permiso: no lee
     ev("CM.nube.ses.me.rol='operador'; window.__calls=[]"); p.click('[data-act=gf-leer]') if p.locator('[data-act=gf-leer]').count() else None; p.wait_for_timeout(300)
-    chk('formularios' not in ev("window.__calls"), 'operador: no lee los formularios')
+    chk('formularios' in ev("window.__calls"), 'voluntario con «Operar» en Pacientes: también los lee')
+    ev("CM.db.perms.operador.pacientes='ver';CM.db.cfg.rol='operador';window.__calls=[];CM.gformLeer(false)"); chk('formularios' not in ev("window.__calls"), 'sin permiso para cargar pacientes: no los lee')
+    # planilla sin cambios: el servidor no la lee y no se redibuja
+    ev("CM.gform.busy=false;CM.db.perms.operador.pacientes='oper';window.__b=[];CM.gform.mod='M1';CM.gform.entera=Date.now();CM.nube._fn=(f,b)=>{window.__b.push(b);return Promise.resolve({ok:true,sinCambios:true,mod:'M1'})};0"); r = ev("CM.gformLeer(false)")
+    chk(r is None and ev("window.__b[0].mod") == 'M1' and not ev("CM.gform.busy"), 'sin cambios en la planilla: respuesta corta')
     chk(not errs, 'sin errores en la consola: %s' % errs[:3])
     b.close()
 print('\n%d ok · %d fallas' % (oks[0], len(fallas)))

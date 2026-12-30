@@ -47,7 +47,7 @@ with sync_playwright() as pw:
         gl = [cid, g['id']]
     ev("CM.cu.sel=%s" % json.dumps(gl[0])); ir('#/trazabilidad')
     p.click('[data-act=gen-borrar][data-g="%s"]' % gl[1]); p.wait_for_timeout(200)
-    chk('lotes cosechados' in modal(), 'genética con lotes cosechados: no se borra y explica la alternativa')
+    chk('cosechado(s) no se tocan' in modal() and p.locator('#fCR').count() == 1, 'genética con lotes cosechados: el administrador puede, y avisa qué pasa')
     p.keyboard.press('Escape')
 
     # ---------- ciclos ----------
@@ -65,14 +65,14 @@ with sync_playwright() as pw:
     chk(not ev("CM.cultivo(%s).baja" % json.dumps(nc)), 'restaurar ciclo')
     ev("CM.cu.sel=%s" % json.dumps(gl[0])); ir('#/trazabilidad')
     p.click('[data-act=cu-borrar][data-id="%s"]' % gl[0]); p.wait_for_timeout(200)
-    chk('Cerrar ciclo' in modal(), 'ciclo con registros o lotes: no se borra')
+    chk('no se pierden' in modal() and p.locator('#fCR').count() == 1, 'ciclo con registros o lotes: el administrador puede, y avisa qué pasa')
     p.keyboard.press('Escape')
 
     # ---------- lotes ----------
     ev("CM.cu.tab='lotes'"); ir('#/trazabilidad')
     lconDisp = ev("CM.db.disp[0].lote")
     p.click('[data-act=lote-borrar][data-id="%s"]' % lconDisp); p.wait_for_timeout(200)
-    chk('dispensación' in modal() and 'Ajustar stock' in modal(), 'lote con dispensaciones: no se borra (trazabilidad)')
+    chk('siguen en la historia' in modal() and p.locator('#fCR').count() == 1, 'lote con dispensaciones: el administrador puede, y la historia queda')
     p.keyboard.press('Escape')
     p.click('[data-act=lote-nuevo]'); p.wait_for_timeout(200)
     p.fill('#fLN [name=nombre]', 'Lote equivocado'); p.fill('#fLN [name=cant]', '40'); submit('fLN')

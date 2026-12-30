@@ -538,7 +538,7 @@
       return '<tr><td>' + CM.fmtFecha(m.fecha) + '</td><td>' + esc(m.lote) + '</td><td>' + esc({ ingreso: 'Ingreso', dispensacion: 'Dispensación', ajuste: 'Ajuste', anulacion: 'Anulación de dispensación' }[m.tipo] || m.tipo) + '</td><td class="n">' + (m.cant > 0 ? '+' : '') + esc(CM.fmtNum(m.cant)) + ' ' + esc(l ? l.unidad === 'g' ? 'g' : 'u.' : '') + '</td><td>' + esc((m.ref ? m.ref + ' ' : '') + (m.motivo || '')) + '</td><td>' + esc(m.user) + '</td></tr>';
     }).join('') + '</tbody></table></div>';
     return '<div class="page-h"><div><h1>Trazabilidad / Stock</h1><p>Control del stock de cada lote y de las cantidades dispensadas para la auditoría interna. El stock se calcula sumando movimientos: nada se edita ni se borra, se corrige con un movimiento nuevo.</p></div>' +
-      '<div class="row"><button class="btn" data-act="lote-nuevo">' + CM.icon('plus') + 'Nuevo lote</button><button class="btn" data-act="stock-ajuste">Ajustar stock</button><button class="btn" data-act="lote-ciclo">Ciclo de un lote</button><button class="btn" data-act="lote-gen">Genética de un lote</button><button class="btn" data-act="lote-sug">Aporte sugerido</button></div></div>' +
+      '<div class="row">' + (CM.puedeLotes() ? '<button class="btn" data-act="lote-nuevo">' + CM.icon('plus') + 'Nuevo lote</button><button class="btn" data-act="stock-ajuste">Ajustar stock</button>' : '') + (CM.can('trazabilidad', 'edit') ? '<button class="btn" data-act="lote-ciclo">Ciclo de un lote</button><button class="btn" data-act="lote-gen">Genética de un lote</button><button class="btn" data-act="lote-sug">Aporte sugerido</button>' : '') + '</div></div>' +
       '<section class="card"><h2>Stock disponible por lote</h2>' + stock + '</section>' +
       '<section class="card" style="margin-top:14px"><div class="row sp"><h2>Dispensaciones por período</h2><div class="row"><button class="btn sm" data-act="csv-disp">' + CM.icon('dl') + 'Exportar CSV</button><button class="btn sm" data-act="print-tr">' + CM.icon('print') + 'Imprimir informe</button></div></div>' +
       '<div class="row" style="margin:10px 0 14px"><label class="fl" style="max-width:190px"><span>Desde</span><input id="trDesde" type="date" class="in" value="' + h.slice(0, 8) + '01"></label><label class="fl" style="max-width:190px"><span>Hasta</span><input id="trHasta" type="date" class="in" value="' + h + '"></label>' +
@@ -1162,6 +1162,7 @@
 
   /* ---------- lotes y stock ---------- */
   CM.acts['lote-nuevo'] = function () {
+    if (!CM.needLotes()) return;
     CM.modal.open({
       title: 'Nuevo lote de preparado',
       body: '<form id="fLN" data-form="lote" class="f" autocomplete="off" novalidate>' +
@@ -1204,6 +1205,7 @@
     CM.save(); CM.modal.close(true); render(); CM.toast('Ciclo del lote actualizado.');
   };
   CM.forms.lote = function (f) {
+    if (!CM.needLotes()) return;
     var e = f.elements, nombre = e.nombre.value.trim(), cant = CM.parseCant(e.cant.value);
     if (nombre.length < 2) return fail(f, 'nombre', 'Escribí el nombre o genética.');
     if (isNaN(cant) || cant <= 0) return fail(f, 'cant', 'Cantidad inválida.');
@@ -1223,6 +1225,7 @@
     CM.audit('Nuevo lote', id + ' · ' + nombre + ' · ' + cantTxt(cant, un)); CM.save(); CM.modal.close(true); render(); CM.toast('Lote ' + id + ' creado.');
   };
   CM.acts['stock-ajuste'] = function () {
+    if (!CM.needLotes()) return;
     CM.modal.open({
       title: 'Ajustar stock de un lote',
       body: '<form id="fSA" data-form="ajuste" class="f" autocomplete="off" novalidate><p style="margin:0">Los ajustes no editan el stock: suman o restan un movimiento auditado.</p>' +
@@ -1233,6 +1236,7 @@
     });
   };
   CM.forms.ajuste = function (f) {
+    if (!CM.needLotes()) return;
     var e = f.elements, l = CM.lote(e.lote.value), cant = CM.parseCant(e.cant.value), motivo = e.motivo.value.trim();
     if (!l) return fail(f, 'lote', 'Elegí un lote.');
     if (isNaN(cant) || cant <= 0) return fail(f, 'cant', 'Cantidad inválida.');

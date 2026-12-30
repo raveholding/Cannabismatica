@@ -3,7 +3,7 @@
    corresponda». Sin romper la trazabilidad (Ley 27.350 / auditoría interna):
    · Genéticas de un espacio, ciclos de cultivo, lotes y cupones: «Borrar» los da de BAJA (quedan ocultos, con quién, cuándo
      y motivo, y se pueden RESTAURAR). El servidor no acepta borrados físicos de estas colecciones, a propósito.
-   · No se puede borrar lo que ya tiene historia trazable: un lote con dispensaciones, un ciclo con registros o con lotes,
+   · Sólo quien administra puede dar de baja lo que ya tiene historia trazable (2026-12-30); el resto, no: un lote con dispensaciones, un ciclo con registros o con lotes,
      una genética con lotes cosechados. En esos casos el sistema explica la alternativa (ajuste a 0, cerrar, «Cosechada»).
    · Editar guarda siempre el valor anterior y el motivo.
    · Menú público (borrador): ítems, frases (no las leyendas legales obligatorias) y fechas de agenda se borran del borrador;
@@ -49,8 +49,8 @@
     var x = sel(c.geneticas, t.getAttribute('data-g')); if (!x) return;
     if (c.estado !== 'activo') return CM.toast('El ciclo está cerrado.', true);
     var ls = lotesDeGen(c, x);
-    if (ls.length) return bloqueo('No se puede borrar «' + esc(x.variedad) + '»', 'Esta genética ya tiene lotes cosechados (' + ls.map(function (l) { return esc(l.id); }).join(', ') + '): borrarla rompería la trazabilidad. Si ya no está en el espacio, editala y marcala <b>Cosechada</b> o <b>Descartada</b>.');
-    confirmar({ titulo: 'Borrar la genética «' + x.variedad + '»', cuerpo: '<p style="margin:0">Se quita de «' + esc(c.nombre) + '» (' + (x.plantas || 0) + ' plantas). Queda en «Genéticas borradas» con el motivo y se puede restaurar.</p>',
+    if (ls.length && !CM.can('cultivo', 'admin')) return bloqueo('No se puede borrar «' + esc(x.variedad) + '»', 'Esta genética ya tiene lotes cosechados (' + ls.map(function (l) { return esc(l.id); }).join(', ') + '): borrarla rompería la trazabilidad. Si ya no está en el espacio, editala y marcala <b>Cosechada</b> o <b>Descartada</b>.');
+    confirmar({ titulo: 'Borrar la genética «' + x.variedad + '»', cuerpo: '<p style="margin:0">Se quita de «' + esc(c.nombre) + '» (' + (x.plantas || 0) + ' plantas).' + (ls.length ? ' Sus ' + ls.length + ' lote(s) cosechado(s) no se tocan y conservan su origen.' : '') + ' Queda en «Genéticas borradas» con el motivo y se puede restaurar.</p>',
       ok: function (m) { x.borrada = { ts: ahora(), user: quien(), motivo: m }; CM.audit('Cultivo: genética borrada', c.id + ' · ' + x.variedad + ' · ' + m); CM.toast('Genética borrada.'); } });
   };
   CM.acts['gen-restaurar'] = function (t) {
@@ -93,8 +93,8 @@
   CM.acts['cu-borrar'] = function (t) {
     var c = CM.cultivo(t.getAttribute('data-id')); if (!c || !CM.need('cultivo', 'admin')) return;
     var regs = CM.cultivoRegs ? CM.cultivoRegs(c.id, false) : [], ls = CM.lotesVivos().filter(function (l) { return l.cu === c.id; });
-    if (regs.length || ls.length) return bloqueo('No se puede borrar el ciclo ' + esc(c.id), 'Tiene ' + (regs.length ? regs.length + ' registro(s) en la planilla' : '') + (regs.length && ls.length ? ' y ' : '') + (ls.length ? ls.length + ' lote(s) con este origen (' + ls.map(function (l) { return esc(l.id); }).join(', ') + ')' : '') + ': borrarlo rompería la trazabilidad. Si terminó, usá <b>Cerrar ciclo</b>; si un dato está mal, <b>Editar ciclo</b>.');
-    confirmar({ titulo: 'Borrar el ciclo ' + c.id, cuerpo: '<p style="margin:0">«' + esc(c.nombre) + '» no tiene registros ni lotes. Queda en «Ciclos borrados» con el motivo y se puede restaurar.</p>',
+    if ((regs.length || ls.length) && !CM.can('cultivo', 'admin')) return bloqueo('No se puede borrar el ciclo ' + esc(c.id), 'Tiene ' + (regs.length ? regs.length + ' registro(s) en la planilla' : '') + (regs.length && ls.length ? ' y ' : '') + (ls.length ? ls.length + ' lote(s) con este origen (' + ls.map(function (l) { return esc(l.id); }).join(', ') + ')' : '') + ': borrarlo rompería la trazabilidad. Si terminó, usá <b>Cerrar ciclo</b>; si un dato está mal, <b>Editar ciclo</b>.');
+    confirmar({ titulo: 'Borrar el ciclo ' + c.id, cuerpo: '<p style="margin:0">«' + esc(c.nombre) + '» ' + (regs.length || ls.length ? 'tiene ' + regs.length + ' registro(s) y ' + ls.length + ' lote(s): no se pierden, los lotes conservan su origen.' : 'no tiene registros ni lotes.') + ' Queda en «Ciclos borrados» con el motivo y se puede restaurar.</p>',
       ok: function (m) { c.baja = { ts: ahora(), user: quien(), motivo: m }; if (CM.cu && CM.cu.sel === c.id) CM.cu.sel = ''; CM.audit('Cultivo: ciclo borrado', c.id + ' · ' + c.nombre + ' · ' + m); CM.toast('Ciclo borrado.'); } });
   };
   CM.acts['cu-restaurar'] = function (t) {
@@ -110,34 +110,73 @@
   /* =================================================================
      LOTES de preparados
      ================================================================= */
+  /* 2026-12-30 (pedido de la organización): quien administra Trazabilidad corrige TODO, aunque el lote ya se haya dispensado:
+     nombre, preparado, fecha, stock real, y también lo ya registrado; puede unir dos lotes cargados por error y dar de baja
+     cualquiera. Nada se pierde: el stock se corrige con un movimiento, y queda quién, cuándo, el motivo y el valor anterior. */
+  function adm() { return CM.can('trazabilidad', 'admin'); }
+  function dispDe(l) { return (CM.db.disp || []).filter(function (d) { return d.lote === l.id; }); }
+  function corrige(d, m, cambios) {
+    var antes = {}, hubo = false; Object.keys(cambios).forEach(function (k) { if ((d[k] || '') !== (cambios[k] || '')) { antes[k] = d[k] == null ? '' : d[k]; d[k] = cambios[k]; hubo = true; } });
+    if (hubo) (d.edHist = d.edHist || []).push({ ts: ahora(), user: quien(), motivo: m, antes: antes }); return hubo;
+  }
   CM.acts['lote-editar'] = function (t) {
     var l = CM.lote(t.getAttribute('data-id')); if (!l || !CM.need('trazabilidad', 'edit')) return;
+    var A = adm(), n = dispDe(l).length, otros = A ? CM.lotesVivos().filter(function (x) { return x.id !== l.id && x.unidad === l.unidad; }) : [];
     CM.modal.open({ title: 'Editar lote · ' + l.id, body: '<form id="fLE" data-form="lote-editar" class="f" autocomplete="off" novalidate><input type="hidden" name="id" value="' + esc(l.id) + '">' +
-      '<p class="hint" style="margin:0">' + esc(CM.PRODUCTOS[l.prod] ? CM.PRODUCTOS[l.prod].n : l.prod) + ' · ingresó el ' + CM.fmtFecha(l.ingreso) + '. El código del lote no cambia (está en etiquetas y dispensaciones). La cantidad se corrige con «Ajustar stock».</p>' +
+      '<p class="hint" style="margin:0">' + (A ? 'El código del lote no cambia (está en etiquetas y dispensaciones).' : esc(CM.PRODUCTOS[l.prod] ? CM.PRODUCTOS[l.prod].n : l.prod) + ' · ingresó el ' + CM.fmtFecha(l.ingreso) + '. El código del lote no cambia (está en etiquetas y dispensaciones). La cantidad se corrige con «Ajustar stock».') + '</p>' +
       fl('Nombre / genética *', '<input class="in" name="nombre" maxlength="80" value="' + esc(l.nombre) + '">') +
       '<div class="f f2">' + fl('Quimiotipo', '<input class="in" name="quim" maxlength="20" value="' + esc(l.quim === '—' ? '' : l.quim) + '">') + fl('Aviso de stock bajo desde', '<input class="in num" name="min" inputmode="decimal" value="' + esc(String(l.min).replace('.', ',')) + '">') + '</div>' +
-      MOT + '<p class="hint" style="margin:0">Las dispensaciones ya registradas conservan el nombre con el que se hicieron.</p><p class="err" role="alert" data-err></p></form>',
+      (A ? '<div class="f f2">' + fl('Tipo de preparado', '<select class="in" name="prod">' + Object.keys(CM.PRODUCTOS).filter(function (k) { return !n || CM.PRODUCTOS[k].unidad === l.unidad; }).map(function (k) { return opt(k, CM.PRODUCTOS[k].n + ' (' + CM.PRODUCTOS[k].un + ')', k === l.prod); }).join('') + '</select>') + fl('Fecha de ingreso', '<input class="in" type="date" name="ingreso" max="' + CM.hoy() + '" value="' + esc(l.ingreso || '') + '">') + '</div>' +
+        fl('Stock que hay de verdad (' + esc(l.unidad) + ')', '<input class="in num" name="stock" inputmode="decimal" value="' + esc(String(CM.stockLote(l.id)).replace('.', ',')) + '">') +
+        (n ? '<label class="chk"><input type="checkbox" name="todo" checked><span>Corregir también las ' + n + ' dispensación(es) ya registradas de este lote (nombre, quimiotipo y preparado)</span></label>' : '') : '') +
+      MOT + (A && n ? '' : '<p class="hint" style="margin:0">Las dispensaciones ya registradas conservan el nombre con el que se hicieron.</p>') + '<p class="err" role="alert" data-err></p></form>' +
+      (otros.length ? '<details style="margin-top:12px"><summary class="hint">¿Se cargó dos veces? Unirlo a otro lote</summary><form id="fLU" data-form="lote-unir" class="f" autocomplete="off" novalidate style="margin-top:10px"><input type="hidden" name="id" value="' + esc(l.id) + '">' +
+        fl('Lote que queda *', '<select class="in" name="dest"><option value="">Elegí un lote…</option>' + otros.map(function (x) { return opt(x.id, x.nombre + ' · ' + x.id + ' · ' + U.cantTxt(CM.stockLote(x.id), x.unidad)); }).join('') + '</select>') +
+        '<p class="hint" style="margin:0">Su stock y sus ' + n + ' dispensación(es) pasan al lote que elijas. Este queda en «Lotes dados de baja».</p>' + MOT + '<p class="err" role="alert" data-err></p><button class="btn" type="submit">Unir lotes</button></form></details>' : ''),
       footer: '<button class="btn" type="button" data-act="modal-close">Cancelar</button><button class="btn pri" type="submit" form="fLE">Guardar cambios</button>' });
   };
   CM.forms['lote-editar'] = function (f) {
     var e = f.elements, l = CM.lote(e.id.value); if (!l || !CM.need('trazabilidad', 'edit')) return;
+    var A = adm() && !!e.stock, s0 = CM.stockLote(l.id), ds = dispDe(l);
     var d = { nombre: e.nombre.value.trim().replace(/\s+/g, ' '), quim: e.quim.value.trim() || '—', min: e.min.value.trim() === '' ? 0 : CM.parseCant(e.min.value) };
     if (d.nombre.length < 2) return fail(f, 'nombre', 'Escribí el nombre o genética.');
     if (isNaN(d.min) || d.min < 0) return fail(f, 'min', 'Valor inválido.');
-    if (d.nombre === l.nombre && d.quim === l.quim && d.min === l.min) return fail(f, 'nombre', 'No cambió nada.');
+    var s1 = s0;
+    if (A) {
+      d.prod = CM.PRODUCTOS[e.prod.value] ? e.prod.value : l.prod; d.unidad = d.prod === l.prod ? l.unidad : CM.PRODUCTOS[d.prod].unidad;
+      if (ds.length && d.unidad !== l.unidad) return fail(f, 'prod', 'Ya se dispensó en otra unidad: elegí un preparado que se mida igual.');
+      d.ingreso = e.ingreso.value; if (!/^\d{4}-\d{2}-\d{2}$/.test(d.ingreso) || d.ingreso > CM.hoy()) return fail(f, 'ingreso', 'Fecha inválida.');
+      if (e.stock.value.trim() !== String(s0).replace('.', ',')) { s1 = e.stock.value.trim() === '0' ? 0 : CM.parseCant(e.stock.value); if (isNaN(s1) || s1 < 0) return fail(f, 'stock', 'Cantidad inválida.'); }
+      if (d.unidad !== 'g' && Math.round(s1) !== s1) return fail(f, 'stock', 'Los frascos y las unidades son enteros.');
+    }
+    var ks = Object.keys(d).filter(function (k) { return d[k] !== l[k]; }), reg = A && e.todo && e.todo.checked ? ds.filter(function (x) { return x.nombre !== d.nombre || (x.quim || '—') !== d.quim || x.prod !== d.prod; }) : [];
+    if (!ks.length && s1 === s0 && !reg.length) return fail(f, 'nombre', 'No cambió nada.');
     var m = e.motivo.value.trim(); if (m.length < 4) return fail(f, 'motivo', 'Escribí el motivo del cambio.');
-    var antes = { nombre: l.nombre, quim: l.quim, min: l.min }; l.nombre = d.nombre; l.quim = d.quim; l.min = d.min;
+    var antes = { nombre: l.nombre, quim: l.quim, min: l.min }; ks.forEach(function (k) { antes[k] = l[k]; l[k] = d[k]; });
+    var dif = Math.round((s1 - s0) * 100) / 100; if (dif) CM.addMov(l.id, 'ajuste', dif, '', 'Corrección del stock: ' + m);
+    reg.forEach(function (x) { corrige(x, m, { nombre: d.nombre, quim: d.quim, prod: d.prod }); });
     (l.edHist = l.edHist || []).push({ ts: ahora(), user: quien(), motivo: m, antes: antes });
-    CM.audit('Lote editado', l.id + ' · ' + antes.nombre + ' → ' + d.nombre + (antes.quim !== d.quim ? ' · quimiotipo ' + d.quim : '') + (antes.min !== d.min ? ' · mínimo ' + d.min : '') + ' · ' + m);
+    CM.audit('Lote editado', l.id + ' · ' + antes.nombre + ' → ' + d.nombre + (antes.quim !== d.quim ? ' · quimiotipo ' + d.quim : '') + (antes.min !== d.min ? ' · mínimo ' + d.min : '') + (ks.indexOf('prod') >= 0 ? ' · preparado ' + CM.PRODUCTOS[d.prod].n : '') + (ks.indexOf('ingreso') >= 0 ? ' · ingreso ' + d.ingreso : '') + (dif ? ' · stock ' + s0 + ' → ' + s1 : '') + (reg.length ? ' · ' + reg.length + ' dispensación(es) corregida(s)' : '') + ' · ' + m);
     CM.save(); CM.modal.close(true); render(); CM.toast('Lote actualizado.');
+  };
+  CM.forms['lote-unir'] = function (f) {
+    var e = f.elements, l = CM.lote(e.id.value), x = CM.lote(e.dest.value); if (!l || !CM.need('trazabilidad', 'admin')) return;
+    if (!x || x.baja || x.id === l.id || x.unidad !== l.unidad) return fail(f, 'dest', 'Elegí el lote que queda.');
+    var m = e.motivo.value.trim(); if (m.length < 4) return fail(f, 'motivo', 'Escribí el motivo.');
+    var s = CM.stockLote(l.id), ds = dispDe(l);
+    if (s > 0) { CM.addMov(l.id, 'ajuste', -s, '', 'Unido al lote ' + x.id + ': ' + m); CM.addMov(x.id, 'ajuste', s, '', 'Viene del lote ' + l.id + ': ' + m); }
+    ds.forEach(function (d) { corrige(d, 'Lote ' + l.id + ' unido a ' + x.id + ': ' + m, { lote: x.id, nombre: x.nombre, quim: x.quim, prod: x.prod, cu: x.cu || '', gen: x.gen || '', genVar: x.genVar || '' }); });
+    l.baja = { ts: ahora(), user: quien(), motivo: 'Unido a ' + x.id + ' · ' + m, stock: 0, unido: x.id };
+    CM.audit('Lotes unidos', l.id + ' → ' + x.id + ' · ' + x.nombre + ' · ' + s + ' ' + l.unidad + ' · ' + ds.length + ' dispensación(es) · ' + m);
+    CM.save(); CM.modal.close(true); render(); CM.toast('Listo: quedó un solo lote, ' + x.id + '.');
   };
   CM.acts['lote-borrar'] = function (t) {
     var l = CM.lote(t.getAttribute('data-id')); if (!l || !CM.need('trazabilidad', 'edit')) return;
-    var ds = (CM.db.disp || []).filter(function (d) { return d.lote === l.id; });
-    if (ds.length) return bloqueo('No se puede borrar el lote ' + esc(l.id), 'Tiene ' + ds.length + ' dispensación(es) registrada(s): por trazabilidad el lote tiene que seguir existiendo. Si no se va a usar más, dejá el stock en 0 con <b>Ajustar stock</b> (queda «Agotado» y no se puede elegir al dispensar).');
+    var ds = dispDe(l);
+    if (ds.length && !adm()) return bloqueo('No podés borrar el lote ' + esc(l.id), 'Tiene ' + ds.length + ' dispensación(es) registrada(s). Lo puede borrar un administrador.');
     var s = CM.stockLote(l.id);
-    confirmar({ titulo: 'Borrar el lote ' + l.id, cuerpo: '<p style="margin:0">«' + esc(l.nombre) + '» no tiene dispensaciones.' + (s > 0 ? ' Su stock (' + esc(U.cantTxt(s, l.unidad)) + ') sale con un movimiento de baja.' : '') + ' Queda en «Lotes dados de baja» y se puede restaurar.</p>',
-      ok: function (m) { if (s > 0) CM.addMov(l.id, 'ajuste', -s, '', 'Baja del lote: ' + m); l.baja = { ts: ahora(), user: quien(), motivo: m, stock: s }; CM.audit('Lote dado de baja', l.id + ' · ' + l.nombre + (s > 0 ? ' · -' + s + ' ' + l.unidad : '') + ' · ' + m); CM.toast('Lote dado de baja.'); } });
+    confirmar({ titulo: 'Borrar el lote ' + l.id, cuerpo: '<p style="margin:0">«' + esc(l.nombre) + '» ' + (ds.length ? 'deja de verse y no se puede volver a dispensar. Sus ' + ds.length + ' dispensación(es) siguen en la historia de cada paciente.' : 'no tiene dispensaciones.') + (s > 0 ? ' Su stock (' + esc(U.cantTxt(s, l.unidad)) + ') sale con un movimiento de baja.' : '') + ' Queda en «Lotes dados de baja» y se puede restaurar.</p>',
+      ok: function (m) { if (s > 0) CM.addMov(l.id, 'ajuste', -s, '', 'Baja del lote: ' + m); l.baja = { ts: ahora(), user: quien(), motivo: m, stock: s }; CM.audit('Lote dado de baja', l.id + ' · ' + l.nombre + (s > 0 ? ' · -' + s + ' ' + l.unidad : '') + (ds.length ? ' · con ' + ds.length + ' dispensación(es)' : '') + ' · ' + m); CM.toast('Lote dado de baja.'); } });
   };
   CM.acts['lote-restaurar'] = function (t) {
     var l = CM.lote(t.getAttribute('data-id')); if (!l || !l.baja || !CM.need('trazabilidad', 'edit')) return;

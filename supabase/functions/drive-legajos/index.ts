@@ -13,7 +13,7 @@
 //   { accion: 'subir', legajo, dni, nombre, mime, tipo, version, hash, b64 } → sube a la carpeta del legajo
 //   { accion: 'picker' }                       → admin: datos públicos para abrir el selector de Google
 //   { accion: 'vincular', items:[{fileId,nombre,legajo,dni}] } → admin: acceso directo al archivo anterior en la carpeta del legajo
-//   { accion: 'formularios', archivo }         → admin/supervisor/mostrador: lee las hojas «Respuestas de formulario…» de la planilla
+//   { accion: 'formularios', archivo, mod? }   → quien puede cargar pacientes: si la planilla no cambió desde «mod» contesta { sinCambios }; si no, lee las hojas «Respuestas de formulario…» de la planilla
 //        de respuestas de los Formularios de Google (elegida una vez con el selector), exportándola como .xlsx con la API de Drive
 //        (no hace falta habilitar la API de Sheets). Sólo lectura; nunca escribe en la planilla.
 //   { accion: 'planilla', ciclo, cicloNombre, nombre, version, hash, b64 }  → sube la planilla de cultivo (CSV)
@@ -278,14 +278,16 @@ export async function manejar(req: Request, d: Deps): Promise<Response> {
     }
     if (b.accion === 'formularios') {
       // Formularios de Google del sistema anterior (ingreso y seguimiento): el sistema LEE las respuestas para que nadie quede afuera.
-      if (!['admin', 'supervisor', 'mostrador'].includes(me.rol)) return json({ ok: false, error: 'Sin permiso para leer los formularios.' }, 403, h);
+      const nivel = me.rol === 'admin' ? 4 : ['', 'ver', 'oper', 'edit', 'admin'].indexOf(String((((me.perms || {})[me.rol]) || {}).pacientes || ''));
+      if (nivel < 2) return json({ ok: false, error: 'Sin permiso para leer los formularios.' }, 403, h);
       if (!configurado || !con || !con.token) return json({ ok: false, error: 'Google Drive de la ONG sin conectar: un administrador tiene que conectarlo una vez.', codigo: 'sin_conectar' }, 503, h);
       const fid = String(b.archivo || '');
       if (!RE_ID.test(fid)) return json({ ok: false, error: 'Planilla inválida.' }, 400, h);
       const at2 = await tokenAcceso(d, tenant, con.token);
-      const meta: any = await g(d, at2, `${DRIVE}/${fid}?fields=id,name,mimeType,trashed`);
+      const meta: any = await g(d, at2, `${DRIVE}/${fid}?fields=id,name,mimeType,trashed,modifiedTime`);
       if (!meta || meta.trashed) return json({ ok: false, error: 'El sistema no tiene acceso a esa planilla: un administrador tiene que elegirla con el selector, con la cuenta conectada.', codigo: 'no_acceso' }, 404, h);
       if (meta.mimeType !== 'application/vnd.google-apps.spreadsheet') return json({ ok: false, error: 'Eso no es una planilla de Google.', codigo: 'sin_respuestas' }, 422, h);
+      if (b.mod && meta.modifiedTime && b.mod === meta.modifiedTime) return json({ ok: true, sinCambios: true, mod: meta.modifiedTime }, 200, h);
       // se exporta como .xlsx con la API de Drive (la misma que ya usa el sistema) y se leen sólo las hojas de respuestas
       const rx = await d.fetch(`${DRIVE}/${fid}/export?mimeType=${encodeURIComponent('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}`, { headers: { authorization: 'Bearer ' + at2 } });
       if (!rx.ok) { const st = rx.status; if (st === 401) throw new Falla(409, 'reconectar', 'Google rechazó el acceso: hay que volver a conectar Google Drive.'); throw new Falla(502, 'google', 'Google no dejó exportar la planilla (' + st + ').'); }
@@ -293,7 +295,7 @@ export async function manejar(req: Request, d: Deps): Promise<Response> {
       if (!bytes.length || bytes.length > 10 * 1024 * 1024) return json({ ok: false, error: 'La planilla está vacía o es demasiado grande.' }, 413, h);
       const hojas = (await leerXlsx(bytes, (t) => /^(respuestas de formulario|form responses)/i.test(t), MAX_FILAS)).slice(0, 6);
       if (!hojas.length) return json({ ok: false, error: 'Esa planilla no tiene hojas de respuestas de formulario.', codigo: 'sin_respuestas' }, 422, h);
-      return json({ ok: true, titulo: limpio(meta.name || '', 120), hojas }, 200, h);
+      return json({ ok: true, titulo: limpio(meta.name || '', 120), mod: meta.modifiedTime || '', hojas }, 200, h);
     }
     if (b.accion === 'picker') {
       // datos PÚBLICOS para abrir el selector de Google (Picker) en el navegador: ID de cliente, clave de API del navegador

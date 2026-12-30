@@ -3,7 +3,7 @@
    y en la web). Sus respuestas van a la planilla de Google de la ONG, que el sistema no leía: el paciente «no aparecía».
    Ahora el sistema LEE esa planilla (sólo lectura, nunca escribe en ella) y nadie queda afuera:
    · Un administrador la elige UNA vez con el selector de Google (con la cuenta de la ONG ya conectada).
-   · Cada 10 minutos, mientras alguien del equipo con permiso sobre Pacientes tenga el sistema abierto (y al tocar
+   · Cada 30 segundos, mientras cualquiera del equipo con permiso sobre Pacientes tenga el sistema abierto (y al tocar
      «Traer respuestas ahora»), el servidor lee las hojas «Respuestas de formulario…» y el sistema:
        – Formulario de ingreso: si el documento no existe, crea el paciente con legajo único y lo deja como SOLICITUD pendiente
          de verificar (bandeja de Solicitudes + campana), igual que el formulario del menú. Si ya existe, no lo pisa: sólo completa
@@ -17,11 +17,11 @@
   var CM = g.CM, esc = CM.esc, U = CM.U, fl = U.fl, N = CM.nube;
   var render = function () { if (CM.render) CM.render(); };
   var ST = CM.gform = { busy: false, msg: '', bad: false, ult: 0, sinFicha: [] };
-  var DESDE_DEF = '2026-11-01', CADA = 10 * 60000;
+  var DESDE_DEF = '2026-11-01', CADA = 30000, COMPLETA = 5 * 60000;   /* 2026-12-30: cada 30 s y con cualquier usuario conectado (antes, cada 10 min y sin los voluntarios) */
 
   function cfg() { return (CM.db.ong && CM.db.ong.gform) || null; }
   function nube() { return !!(N && N.activa && N.ses && N.ses.me); }
-  function puede() { return CM.can('pacientes', 'oper') && nube() && ['admin', 'supervisor', 'mostrador'].indexOf(N.ses.me.rol) >= 0; }
+  function puede() { return CM.can('pacientes', 'oper') && nube(); }
   function n(s) { return CM.norm(String(s || '')).replace(/\s+/g, ' ').trim(); }
   function limpio(s, k) { return String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, k || 200); }
   function vacio(s) { return !s || /^[-–.]+$/.test(s) || /^(no|ninguna?|n\/a|na)$/i.test(s); }
@@ -135,16 +135,26 @@
   CM.gformLeer = function (manual) {
     var c = cfg(); if (!c || !c.archivo || !puede() || ST.busy) return Promise.resolve(null);
     ST.busy = true; if (manual) { ST.msg = 'Leyendo los formularios…'; ST.bad = false; render(); }
-    return N._fn('drive-legajos', { accion: 'formularios', archivo: c.archivo }).then(function (r) {
+    /* si la planilla no cambió, el servidor contesta sin leerla; igual se lee entera cada 5 min por las dudas */
+    var ped = { accion: 'formularios', archivo: c.archivo }, algo = !!manual;
+    if (!manual && ST.mod && Date.now() - (ST.entera || 0) < COMPLETA) ped.mod = ST.mod;
+    return N._fn('drive-legajos', ped).then(function (r) {
+      if (r && r.sinCambios) { ST.ult = Date.now(); if (ST.bad) { ST.bad = false; ST.msg = ''; } return null; }
+      /* antes de cargar, se trae lo que ya haya cargado otro equipo: así nadie queda repetido */
+      return (!manual && N.sincronizar && N.ses && N.ses.at ? Promise.resolve(N.sincronizar()).catch(function () { /* nada */ }) : Promise.resolve()).then(function () { return r; });
+    }).then(function (r) {
+      if (!r) return null;
+      ST.mod = r.mod || ''; ST.entera = Date.now();
       var res = CM.gformProcesar(r, c.desde || DESDE_DEF);
       ST.ult = Date.now(); ST.sinFicha = res.sinFicha; ST.bad = false;
       ST.msg = (res.nuevos.length ? res.nuevos.length + ' paciente(s) nuevo(s) desde el formulario (legajos ' + res.nuevos.join(', ') + '), pendientes de verificar. ' : '') +
         (res.exist ? res.exist + ' respuesta(s) de personas que ya tenían ficha (no se pisó nada). ' : '') + (res.seg ? res.seg + ' seguimiento(s) médico(s) agregado(s). ' : '') +
         (!res.nuevos.length && !res.exist && !res.seg ? 'Sin respuestas nuevas.' : '');
-      if (res.nuevos.length || res.exist || res.seg) { CM.save(); if (!manual && res.nuevos.length) CM.toast(res.nuevos.length + ' solicitud(es) nueva(s) desde el Formulario de Google.'); }
+      if (res.nuevos.length || res.exist || res.seg) { algo = true; CM.save(); if (!manual && res.nuevos.length) CM.toast(res.nuevos.length + ' solicitud(es) nueva(s) desde el Formulario de Google.'); }
       return res;
-    }, function (e) { ST.bad = true; ST.msg = (e && e.message) || 'No se pudieron leer los formularios.'; return null; }).then(function (x) { ST.busy = false; render(); return x; });
+    }, function (e) { ST.bad = true; ST.msg = (e && e.message) || 'No se pudieron leer los formularios.'; return null; }).then(function (x) { ST.busy = false; if (algo && (manual || !escribiendo())) render(); return x; });
   };
+  function escribiendo() { var a = document.activeElement; return !!(CM.modal.isOpen() || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))); }   /* no redibujar mientras alguien escribe */
   CM.acts['gf-leer'] = function () { CM.gformLeer(true); };
   CM.acts['gf-elegir'] = function () {
     if (!CM.need('pacientes', 'admin') || ST.busy) return;
@@ -177,7 +187,7 @@
   function tarjeta() {
     if (!nube() || !CM.can('pacientes', 'oper')) return '';
     var c = cfg(), adm = CM.can('pacientes', 'admin'), con = CM.driveSrv && CM.driveSrv.conectado;
-    return '<section class="card" style="margin-bottom:14px"><div class="row sp"><h2 style="margin:0">Formularios de Google</h2>' + (c ? '<span class="pill p-ok">Se leen solos cada 10 min</span>' : '<span class="pill p-warn">Sin vincular</span>') + '</div>' +
+    return '<section class="card" style="margin-bottom:14px"><div class="row sp"><h2 style="margin:0">Formularios de Google</h2>' + (c ? '<span class="pill p-ok">Se leen solos cada 30 segundos</span>' : '<span class="pill p-warn">Sin vincular</span>') + '</div>' +
       '<p class="hint" style="margin:8px 0">El «Formulario de Ingreso» y el «Formulario de Seguimiento» de Google (los del sistema anterior) siguen recibiendo respuestas. ' +
       (c ? 'El sistema lee la planilla <b>' + esc(c.nombre) + '</b> desde el ' + esc(CM.fmtFecha(c.desde || DESDE_DEF)) + ': cada persona nueva aparece acá como solicitud pendiente de verificar y los seguimientos van a la ficha.' : 'Para que nadie quede afuera, un administrador elige una vez la planilla de respuestas («CANNABISMATICA», hojas «Respuestas de formulario 1 y 2»).') + '</p>' +
       (ST.msg ? '<div class="note ' + (ST.bad ? 'bad' : 'ok') + '" role="status">' + esc(ST.msg) + (ST.ult ? ' <small>(' + new Date(ST.ult).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }) + ')</small>' : '') + '</div>' : '') +
@@ -191,7 +201,9 @@
 
   /* ---------- automático ---------- */
   var ultAuto = 0;
-  function auto() { if (Date.now() - ultAuto < CADA || !cfg() || !puede()) return; ultAuto = Date.now(); CM.gformLeer(false); }
-  g.setInterval(function () { try { auto(); } catch (e) { /* nada */ } }, 60000);
+  function auto() { if (Date.now() - ultAuto < CADA || !cfg() || !puede()) return;
+    if (N.enCurso || (N.ses.at && !N.ultSync)) return;   /* recién entró: primero se baja lo que ya hay */
+    ultAuto = Date.now(); CM.gformLeer(false); }
+  g.setInterval(function () { try { auto(); } catch (e) { /* nada */ } }, 5000);
   CM.afterRender = (function (prev) { return function (r) { if (prev) prev(r); g.setTimeout(function () { try { auto(); } catch (e) { /* nada */ } }, 4000); }; })(CM.afterRender);
 })(window);

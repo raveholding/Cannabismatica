@@ -68,6 +68,9 @@
   /* ---------- roles y permisos ---------- */
   CM.ROLES = { admin: 'Administrador/a', supervisor: 'Supervisor/a', mostrador: 'Mostrador', operador: 'Operador/a voluntario/a' };
   CM.LVL = ['', 'ver', 'oper', 'edit', 'admin'];
+  /* crear lotes y ajustar stock: hace falta «Operar» en Trazabilidad o en Inventario (2026-12-30) */
+  CM.puedeLotes = function () { return CM.can('trazabilidad', 'oper') || CM.can('inventario', 'oper'); };
+  CM.needLotes = function () { return CM.puedeLotes() || CM.need('trazabilidad', 'oper'); };
   CM.LVL_L = { '': 'Sin acceso', ver: 'Sólo ver', oper: 'Operar (cargar)', edit: 'Editar', admin: 'Administrar (anular / cerrar)' };
   CM.MODS = [
     ['pacientes', 'Pacientes'], ['dispensaciones', 'Dispensaciones'], ['aportes', 'Donaciones y Factura C'], ['reprocann', 'REPROCANN'], ['trazabilidad', 'Trazabilidad / Stock'],
