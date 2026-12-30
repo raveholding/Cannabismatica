@@ -1,5 +1,5 @@
 """Vincular Business 1.0 · funciones nuevas en la copia de la ONG (datos FICTICIOS, modo local, sin nube).
-Uso: RAIZ_ONG=../medicinal-terps/equipo INI='#/acceso' python3 t/e2e_extras_1229.py · Con CANNA=1 comprueba que en Cannabismática siguen apagadas"""
+Uso: RAIZ_ONG=../medicinal-terps/equipo INI='#/acceso' python3 t/e2e_extras_1229.py · Sin RAIZ_ONG prueba Cannabismática"""
 import http.server, os, socketserver, threading
 from playwright.sync_api import sync_playwright
 os.chdir(os.environ.get('RAIZ_ONG') or os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -18,8 +18,6 @@ with sync_playwright() as pw:
         rol = lambda r: ev("r=>{const u=CM.db.users[0];u.activo=true;u.rol=r;CM.ses.set(u.id);CM.db.cfg.rol=r;CM.db.cfg.operador=r==='admin'?'Dirección prueba':'Mostrador prueba';}", r)
         ir = lambda h: (p.goto(U + '#/' + h), W(250), ev("CM.render()"), W(450)); F = lambda n: p.screenshot(path='/tmp/xm-%d-%s.png' % (w, n)); au = lambda a: ev("a=>CM.db.audit.filter(x=>x.accion===a).map(x=>x.detalle)", a); des = lambda n: chk(ev("document.documentElement.scrollWidth-innerWidth") <= 2, 'sin desborde: ' + n)
         rol('admin'); ir('inicio')
-        if os.environ.get('CANNA'):
-            chk(p.locator('#vbxBtn').count() == 0 and not ev("!!CM.vbx") and 'Informes' not in p.inner_text('#nav'), 'en Cannabismática no cambia nada'); chk(not er, 'sin errores', er); continue
         ev("""(()=>{const h=CM.hoy();for(const [i,n,s] of [['A1','Zafiro prueba',350000],['A3','Rubí prueba',300000]]){CM.db.lotes.push({id:'LT-'+i,nombre:n,prod:'flores',quim:'THC',unidad:'g',ingreso:h,min:0,sug:s,cu:'',gen:'',genVar:'',codigo:i==='A1'?'2000000000015':''});CM.addMov('LT-'+i,'ingreso',50,'','');}
           const k=Object.keys(CM.db.pacientes)[0];const D=(id,l,c,a)=>CM.db.disp.push({id,fecha:h,ts:new Date().toISOString(),dni:k,lote:l,prod:'flores',nombre:CM.lote(l).nombre,unidad:'g',cant:c,user:'Mostrador prueba',aporte:a,anulada:null,grupo:'D-X1',indic:'',obs:''});D('D-X1','LT-A1',2,'A-X1');D('D-X2','LT-A3',1,'A-X1');
           CM.db.aportes.push({id:'A-X1',fecha:h,ts:new Date().toISOString(),dni:k,disp:'D-X1',cent:1000000,medio:'efectivo',concepto:'Donación voluntaria',estado:'registrado',user:'Mostrador prueba'});CM.save();})()""")
