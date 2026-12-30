@@ -20,7 +20,7 @@ with sync_playwright() as pw:
         rol = lambda r: ev("r=>{const u=CM.db.users[0];u.activo=true;u.rol=r;CM.ses.set(u.id);CM.db.cfg.rol=r;CM.db.cfg.operador=r==='admin'?'Dirección prueba':'Mostrador prueba';}", r)
         ir = lambda h: (p.goto(U + '#/' + h), p.wait_for_timeout(250), ev("CM.render()"), p.wait_for_timeout(350))
         au = lambda k: ev("k=>CM.db.audit.filter(a=>a.accion==='Control: '+k).map(a=>a.detalle)", k)
-        rol('admin')
+        ev("CM.db.cfg.vbx={motivo:false}"); rol('admin')
         ev("""(()=>{const h=CM.hoy();for(const [i,n] of [['A1','Zafiro prueba'],['A3','Rubí prueba']]){CM.db.lotes.push({id:'LT-'+i,nombre:n,prod:'flores',quim:'—',unidad:'g',ingreso:h,min:0,sug:350000,cu:'',gen:'',genVar:''});CM.addMov('LT-'+i,'ingreso',50,'','');}
           CM.addMov('LT-A1','ajuste',-2,'','merma');CM.save();})()""")
         ir('caja')

@@ -249,3 +249,8 @@ Desarrollado por **VINCULAR BUSINESS** · «Tu idea, en buenas manos.» · Whats
 ## Cartel «Algunos cambios no se guardaron en la nube» (25/12/2026)
 - Causa: el equipo de quien no tiene permiso de Menú intentaba subir el borrador del menú en cada sincronización (15 s). No se perdía nada: ese borrador no era suyo.
 - Ahora los registros únicos (configuración, organización, menú) se envían sólo con permiso. Un rechazo verdadero avisa una vez y la auditoría dice qué registro fue y por qué. Prueba: `python3 t/e2e_nube_permisos_1225.py`.
+
+## Funciones de Vincular Business 1.0 (29/12/2026) · encendidas en Medicinal Terps, apagadas acá
+- `js/m-extras.js`: calendario (Alt + A), consultar aporte y stock sin cargar (Alt + P), motivo si la dispensa entera queda sin entregar, Informes, avisos y sonidos del equipo y versión 1.0 en Configuración. Los recordatorios son tareas con fecha: sin SQL nuevo.
+- **En Cannabismática no se ven**: se activan sólo en las copias de `tools/build_cliente.py`. El sistema publicado (`index.html`, `js/app.min.js`) no se volvió a armar.
+- Se genera con `AlmacenRAVE/tools/ong/armar-extras.py ong js/m-extras.js`. Prueba: `RAIZ_ONG=../medicinal-terps/equipo INI='#/acceso' python3 t/e2e_extras_1229.py`.
