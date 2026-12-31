@@ -2,7 +2,7 @@
   "name": "Cannabismática · Sistema VB ONG",
   "short_name": "Cannabismática",
   "description": "Sistema de gestión de la fundación (uso exclusivo del equipo).",
-  "id": "./?app=equipo",
+  "id": "/?app=equipo&de=cannabismatica",
   "start_url": "./index.html?app=equipo#/acceso",
   "scope": "./",
   "display": "standalone",
