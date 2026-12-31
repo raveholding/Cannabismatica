@@ -70,7 +70,7 @@
     if (!h && !bt) return '';
     return '<section class="mv-cta" aria-label="Mi cuenta">' + (h ? '<div class="mv-ch">' + h + '</div>' : '') + (bt ? '<div class="mv-cb">' + bt + '</div>' : '') + '</section>';
   }
-  function temaTxt() { var t = d.documentElement.getAttribute('data-tema'); return t === 'claro' ? '☀️ Tema claro' : t === 'oscuro' ? '🌙 Tema oscuro' : '🌓 Tema'; }
+  function temaTxt() { var t = d.documentElement.getAttribute('data-tema'); return t === 'claro' ? '🌓 Tema claro' : t === 'oscuro' ? '🌓 Tema oscuro' : '🌓 Tema'; }
   d.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-mv-tema]'); if (!b) return;
     setTimeout(function () { b.textContent = temaTxt(); }, 0);
