@@ -42,6 +42,12 @@ def main(cfg_path):
     # 1) archivos del sistema
     for n in ['index.html', 'privacidad.html', 'manifest.webmanifest', 'sw.js']:
         shutil.copy(os.path.join(RAIZ, n), os.path.join(dst, n))
+    # identidad propia de la app instalada: dos sistemas con el mismo id se pisan en el celular (30/12/2026)
+    man = os.path.join(dst, 'manifest.webmanifest')
+    t, k = re.subn(r'&de=[a-z0-9-]+', '&de=' + os.path.splitext(os.path.basename(cfg_path))[0], leer(man))
+    if k != 1:
+        raise SystemExit('El manifest no trae identidad propia (id con &de=…)')
+    escribir(man, t)
     for d in ['js', 'css', 'assets', 'descargas']:
         os.makedirs(os.path.join(dst, d), exist_ok=True)
     idx = leer(os.path.join(dst, 'index.html'))
