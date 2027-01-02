@@ -8,7 +8,7 @@ os.chdir(os.environ.get('RAIZ_ONG') or os.path.dirname(os.path.dirname(os.path.a
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self,*a): pass
 srv=socketserver.ThreadingTCPServer(('127.0.0.1',0),Q);threading.Thread(target=srv.serve_forever,daemon=True).start()
-PG=os.environ.get('PAGINA','index.html');NUBE=re.search(r'https://[a-z]+\.supabase\.co',open(PG.split('/')[-1] if False else PG,encoding='utf8').read());NUBE=NUBE.group(0) if NUBE else 'https://x.supabase.co';U='http://127.0.0.1:%d/%s'%(srv.server_address[1],PG)
+PG=os.environ.get('PAGINA','index.html');INI=os.environ.get('INI','');NUBE=re.search(r'https://[a-z]+\.supabase\.co',open(PG.split('/')[-1] if False else PG,encoding='utf8').read());NUBE=NUBE.group(0) if NUBE else 'https://x.supabase.co';U='http://127.0.0.1:%d/%s'%(srv.server_address[1],PG+INI)
 GEN=r'''F=>{const d=CM.db,R=[];let q=0;const add=(c,i,x)=>R.push({col:c,id:String(i),data:x,v:1,seq:++q,borrado:false});const cl=o=>JSON.parse(JSON.stringify(o));
  const multi=(c,n,pre)=>{const A=(d[c]||[]).filter(Boolean);if(!A.length)return;for(let i=0;i<n;i++){const o=cl(A[i%A.length]);if(o.eq==null)o.eq=1;o.id=pre+String(i+1).padStart(6,'0');if(o.ts){o.ts=new Date(Date.now()-(n-i)*6e5).toISOString()}add(c,o.id,o)}};
  const P=Object.keys(d.pacientes);for(let i=0;i<P.length;i++)add('pacientes',P[i],d.pacientes[P[i]]);for(let i=P.length;i<160*Math.min(F,3);i++){const o=cl(d.pacientes[P[i%P.length]]);o.dni='77'+String(100000000+i);o.leg='L-9'+String(i).padStart(4,'0');o.nombre='Paciente '+i;add('pacientes',o.dni,o)}
@@ -18,7 +18,7 @@ GEN=r'''F=>{const d=CM.db,R=[];let q=0;const add=(c,i,x)=>R.push({col:c,id:Strin
  const cfg=cl(d.cfg);['rol','operador','ejemplo','audAlt'].forEach(k=>delete cfg[k]);add('cfg','main',cfg);add('ong','main',d.ong);add('m_draft','main',d.menu.draft);add('m_pub','main',d.menu.pub);return [R,d.perms]}'''
 LT="window.__lt=[];new PerformanceObserver(l=>l.getEntries().forEach(e=>__lt.push([Math.round(e.startTime),Math.round(e.duration)]))).observe({entryTypes:['longtask']});"
 with sync_playwright() as pw:
-    b=pw.chromium.launch(args=['--no-proxy-server']);c0=b.new_context();p=c0.new_page()
+    b=pw.chromium.launch(args=['--no-proxy-server']);c0=b.new_context();p=c0.new_page();c0.route(lambda u:not u.startswith('http://127.0.0.1'),lambda r:r.abort())
     p.route('**/js/config.js*',lambda r:r.fulfill(status=200,content_type='application/javascript',body="window.CM_CFG={url:'',key:'',inactividadMin:15};"))
     p.goto(U);p.wait_for_timeout(1500);R,PERM=p.evaluate(GEN,F);c0.close();print('registros',len(R),'MB',round(len(json.dumps(R))/1e6,1))
     cx=b.new_context(viewport={'width':1366,'height':850},service_workers='block');cx.add_init_script(LT);SUB=[];NET=[]
