@@ -26,6 +26,7 @@
   N.ultSync = 0;
   N.enCurso = false;
   N.dirty = false;
+  N.bajaRapida = 1;    /* 2/1/2027: ver arrAcc. Lo revisa el control de publicación */
 
   /* =================================================================
      utilidades
@@ -199,7 +200,7 @@
   function guardarLocal() {
     var s = N.ses; if (!s || !s.key || !CM.db) return Promise.resolve();
     if (guardando) { guardarOtra = true; return Promise.resolve(); }
-    guardando = true;
+    guardando = true; N._guardTs = Date.now();
     CM.db._s.rt = s.rt; CM.db._s.me = s.me;
     var copia = JSON.stringify(CM.db);
     var iv = g.crypto.getRandomValues(new Uint8Array(12));
@@ -254,17 +255,27 @@
   var BORRABLES = { staff: 1, tareas: 1, org: 1 };
   var COLS = {};
   function arrAcc(col, getA, setA, orden) {
-    var idx = null;
+    /* 2/1/2027 · velocidad: al bajar datos se busca cada registro por índice (antes se rearmaba la lista entera por cada fila: con 40.000 registros, más de un minuto).
+       El índice se rehace solo si la lista cambió mientras viajaba el pedido. */
+    var idx = null, idxA = null, idxN = 0;
+    function pos(id) {
+      var a = getA(); if (!a) return -1;
+      if (!idx) { for (var k = 0; k < a.length; k++) if (a[k] && a[k].id === id) return k; return -1; }
+      if (idxA !== a || idxN !== a.length) acc.begin();
+      var i = idx[id];
+      if (i !== undefined && !(a[i] && String(a[i].id) === String(id))) { acc.begin(); i = idx[id]; }
+      return i === undefined ? -1 : i;
+    }
     var acc = {
       col: col, orden: orden || null,
       get: function () { var o = {}, a = getA() || []; a.forEach(function (x) { if (x && x.id != null) o[x.id] = x; }); return o; },
-      begin: function () { idx = {}; (getA() || []).forEach(function (x, i) { if (x && x.id != null) idx[x.id] = i; }); },
-      end: function () { idx = null; },
+      uno: function (id) { var i = pos(id); return i < 0 ? undefined : getA()[i]; },
+      begin: function () { idx = {}; idxA = getA() || null; idxN = idxA ? idxA.length : 0; (idxA || []).forEach(function (x, i) { if (x && x.id != null) idx[x.id] = i; }); },
+      end: function () { idx = null; idxA = null; },
       set: function (id, data) {
         var a = getA(); if (!a) { setA([]); a = getA(); }
-        var i = idx ? idx[id] : undefined;
-        if (i === undefined && !idx) { for (var k = 0; k < a.length; k++) if (a[k] && a[k].id === id) { i = k; break; } }
-        if (i !== undefined) a[i] = data; else { a.push(data); if (idx) idx[id] = a.length - 1; }
+        var i = pos(id);
+        if (i >= 0) a[i] = data; else { a.push(data); if (idx) { idx[id] = a.length - 1; idxA = a; idxN = a.length; } }
       },
       del: function (id) { setA((getA() || []).filter(function (x) { return !x || x.id !== id; })); if (idx) acc.begin(); },
       sort: function () {
@@ -284,6 +295,7 @@
   COLS.pacientes = {
     col: 'pacientes',
     get: function () { return CM.db.pacientes; },
+    uno: function (id) { return CM.db.pacientes[id]; },
     set: function (id, data) { CM.db.pacientes[id] = data; },
     del: function (id) { delete CM.db.pacientes[id]; },
     begin: function () {}, end: function () {}, sort: function () {}
@@ -292,6 +304,7 @@
     return {
       col: col,
       get: function () { var o = getO(); if (!o) return {}; var v = filtro ? filtro(o) : o; return { main: v }; },
+      uno: function (id) { return this.get()[id]; },
       set: function (id, data) { setO(data); },
       del: function () {}, begin: function () {}, end: function () {}, sort: function () {}
     };
@@ -369,13 +382,13 @@
 
   function aplicarFila(row, tocadas) {
     var s = CM.db._s, c = COLS[row.col]; if (!c) return;
-    var key = row.col + '|' + row.id, local = c.get()[row.id];
+    var key = row.col + '|' + row.id, local = c.uno(row.id);
     if (s.sv[key] !== undefined && s.sv[key] >= row.v) return;
     if (local !== undefined && s.h[key] !== undefined && hashObj(local) !== s.h[key]) { s.sv[key] = row.v; return; }   // cambio local pendiente: gana el último en llegar
     tocadas[row.col] = 1;
     if (row.borrado) { if (local !== undefined) c.del(row.id); delete s.h[key]; s.sv[key] = row.v; return; }
     c.set(row.id, row.data);
-    var nuevo = c.get()[row.id];
+    var nuevo = c.uno(row.id);
     s.h[key] = hashObj(nuevo); s.sv[key] = row.v;
   }
   function traer() {
@@ -625,7 +638,9 @@
       return resolverSolicitudes().then(function () { return publicarMenu(); }).then(function () { return x; });
     }).then(function (x) {
       N.online = true; N.err = ''; N.ultSync = Date.now(); s.ult = N.ultSync; N.dirty = false; N.pend = 0;
-      N.enCurso = false; progGuardar();
+      N.enCurso = false;
+      /* sin novedades no se vuelve a cifrar y guardar todo cada 15 segundos; igual se guarda cada 2 minutos (fecha de la última sincronización) */
+      if (Object.keys(x.r.cambios).length || x.st.enviados || x.st.rechazados || Date.now() - (N._guardTs || 0) > 120000) progGuardar();
       if (N.avisoRech) { N.avisoRech = false; CM.toast('Algunos cambios no se guardaron en la nube. Mirá la sección Nube.', true); }
       refrescarVista(x.r && Object.keys(x.r.cambios).length > 0);
     }).catch(function (e) {
